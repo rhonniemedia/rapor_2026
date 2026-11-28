@@ -4,11 +4,9 @@ $user = auth()->user();
 $isHome = request()->routeIs('home');
 $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru'][$raporRole ?? ''] ?? '';
 @endphp
-
 <aside
     class="fixed inset-y-0 left-0 z-50 flex h-screen w-[280px] shrink-0 flex-col overflow-hidden border-r border-border bg-white transition-transform duration-300 ease-in-out"
     :class="sidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0 lg:shadow-none'">
-
     {{-- Logo --}}
     <div class="flex h-[90px] items-center justify-between gap-3 border-b border-border px-5">
         <div class="flex items-center gap-3">
@@ -20,16 +18,13 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
                 <p class="truncate text-xs text-secondary">{{ $school->name ?? 'Aplikasi Rapor Digital' }}</p>
             </div>
         </div>
-
         <button @click="sidebarOpen = false"
             class="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white p-[10px] ring-1 ring-border transition-all duration-300 hover:ring-primary lg:hidden">
             <i data-lucide="x" class="size-6 text-secondary"></i>
         </button>
     </div>
-
     {{-- Navigasi utama: pola grup collapsible, hover, dan status aktif mengikuti sidebar referensi. --}}
     <div class="flex flex-1 flex-col gap-2 overflow-y-auto p-5 pb-28 scrollbar-hide">
-
         {{-- Dashboard --}}
         <div x-data="{ open: true }" class="flex flex-col gap-1">
             <button @click="open = !open"
@@ -38,7 +33,6 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
                 <i data-lucide="chevron-down" class="size-4 text-secondary transition-transform duration-300"
                     :class="open ? 'rotate-180' : ''"></i>
             </button>
-
             <div x-show="open" x-collapse class="flex flex-col gap-1">
                 <a href="{{ route('home') }}" class="group cursor-pointer">
                     <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ $isHome ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
@@ -52,48 +46,52 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
             </div>
         </div>
 
-        <div x-data="{ open: {{ request()->routeIs('academic.*') ? 'true' : 'false' }} }" class="mt-4 flex flex-col gap-1">
+        {{-- Master Akademik --}}
+        <div x-data="{ open: {{ request()->routeIs('rapor.curricula.*', 'academics.subjects.*', 'academics.outcomes.*', 'academics.extracurriculars.*') ? 'true' : 'false' }} }" class="mt-4 flex flex-col gap-1">
             <button @click="open = !open"
                 class="mb-2 flex w-full cursor-pointer items-center justify-between px-3 text-sm font-bold text-foreground focus:outline-none">
                 <span>Master Akademik</span>
                 <i data-lucide="chevron-down" class="size-4 text-secondary transition-transform duration-300"
                     :class="open ? 'rotate-180' : ''"></i>
             </button>
-
             <div x-show="open" x-collapse class="flex flex-col gap-1">
+                {{-- Relasi Akademik --}}
                 <a href="{{ route('rapor.curricula.index') }}" class="group cursor-pointer">
-                    <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('academic.relations.*') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
+                    <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('rapor.curricula.*') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
                         <div class="flex items-center gap-3">
                             <i data-lucide="git-branch"
-                                class="size-5 transition-all duration-300 {{ request()->routeIs('academic.relations.*') ? 'text-primary' : 'text-secondary group-hover:text-foreground' }}"></i>
-                            <span class="text-sm font-medium transition-all duration-300 {{ request()->routeIs('academic.relations.*') ? 'font-semibold text-primary' : 'text-secondary group-hover:text-foreground' }}">Relasi Akademik</span>
+                                class="size-5 transition-all duration-300 {{ request()->routeIs('rapor.curricula.*') ? 'text-primary' : 'text-secondary group-hover:text-foreground' }}"></i>
+                            <span class="text-sm font-medium transition-all duration-300 {{ request()->routeIs('rapor.curricula.*') ? 'font-semibold text-primary' : 'text-secondary group-hover:text-foreground' }}">Relasi Akademik</span>
                         </div>
                     </div>
                 </a>
-                <a href="#" class="group cursor-pointer">
-                    <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('academic.subjects.*') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
+                {{-- Mata Pelajaran --}}
+                <a href="{{ route('academics.subjects.index') }}" class="group cursor-pointer">
+                    <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('academics.subjects.*') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
                         <div class="flex items-center gap-3">
                             <i data-lucide="book-open"
-                                class="size-5 transition-all duration-300 {{ request()->routeIs('academic.subjects.*') ? 'text-primary' : 'text-secondary group-hover:text-foreground' }}"></i>
-                            <span class="text-sm font-medium transition-all duration-300 {{ request()->routeIs('academic.subjects.*') ? 'font-semibold text-primary' : 'text-secondary group-hover:text-foreground' }}">Mata Pelajaran</span>
+                                class="size-5 transition-all duration-300 {{ request()->routeIs('academics.subjects.*') ? 'text-primary' : 'text-secondary group-hover:text-foreground' }}"></i>
+                            <span class="text-sm font-medium transition-all duration-300 {{ request()->routeIs('academics.subjects.*') ? 'font-semibold text-primary' : 'text-secondary group-hover:text-foreground' }}">Mata Pelajaran</span>
                         </div>
                     </div>
                 </a>
-                <a href="#" class="group cursor-pointer">
-                    <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('academic.achievements.*') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
+                {{-- Capaian Pembelajaran --}}
+                <a href="{{ route('academics.outcomes.index') }}" class="group cursor-pointer">
+                    <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('academics.outcomes.*') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
                         <div class="flex items-center gap-3">
                             <i data-lucide="target"
-                                class="size-5 transition-all duration-300 {{ request()->routeIs('academic.achievements.*') ? 'text-primary' : 'text-secondary group-hover:text-foreground' }}"></i>
-                            <span class="text-sm font-medium transition-all duration-300 {{ request()->routeIs('academic.achievements.*') ? 'font-semibold text-primary' : 'text-secondary group-hover:text-foreground' }}">Capaian Pembelajaran</span>
+                                class="size-5 transition-all duration-300 {{ request()->routeIs('academics.outcomes.*') ? 'text-primary' : 'text-secondary group-hover:text-foreground' }}"></i>
+                            <span class="text-sm font-medium transition-all duration-300 {{ request()->routeIs('academics.outcomes.*') ? 'font-semibold text-primary' : 'text-secondary group-hover:text-foreground' }}">Capaian Pembelajaran</span>
                         </div>
                     </div>
                 </a>
-                <a href="#" class="group cursor-pointer">
-                    <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('academic.extracurriculars.*') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
+                {{-- Ekstrakurikuler --}}
+                <a href="{{ route('academics.extracurriculars.index') }}" class="group cursor-pointer">
+                    <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('academics.extracurriculars.*') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
                         <div class="flex items-center gap-3">
                             <i data-lucide="trophy"
-                                class="size-5 transition-all duration-300 {{ request()->routeIs('academic.extracurriculars.*') ? 'text-primary' : 'text-secondary group-hover:text-foreground' }}"></i>
-                            <span class="text-sm font-medium transition-all duration-300 {{ request()->routeIs('academic.extracurriculars.*') ? 'font-semibold text-primary' : 'text-secondary group-hover:text-foreground' }}">Ekstrakurikuler</span>
+                                class="size-5 transition-all duration-300 {{ request()->routeIs('academics.extracurriculars.*') ? 'text-primary' : 'text-secondary group-hover:text-foreground' }}"></i>
+                            <span class="text-sm font-medium transition-all duration-300 {{ request()->routeIs('academics.extracurriculars.*') ? 'font-semibold text-primary' : 'text-secondary group-hover:text-foreground' }}">Ekstrakurikuler</span>
                         </div>
                     </div>
                 </a>
@@ -107,7 +105,6 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
                 <i data-lucide="chevron-down" class="size-4 text-secondary transition-transform duration-300"
                     :class="open ? 'rotate-180' : ''"></i>
             </button>
-
             <div x-show="open" x-collapse class="flex flex-col gap-1">
                 <a href="#" class="group cursor-pointer">
                     <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('rombel.index') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
@@ -129,7 +126,6 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
                 </a>
             </div>
         </div>
-
         <div x-data="{ open: {{ request()->routeIs('rapor.input.*') ? 'true' : 'false' }} }" class="mt-4 flex flex-col gap-1">
             <button @click="open = !open"
                 class="mb-2 flex w-full cursor-pointer items-center justify-between px-3 text-sm font-bold text-foreground focus:outline-none">
@@ -137,7 +133,6 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
                 <i data-lucide="chevron-down" class="size-4 text-secondary transition-transform duration-300"
                     :class="open ? 'rotate-180' : ''"></i>
             </button>
-
             <div x-show="open" x-collapse class="flex flex-col gap-1">
                 <a href="#" class="group cursor-pointer">
                     <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('rapor.input.grades.*') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
@@ -186,7 +181,6 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
                 </a>
             </div>
         </div>
-
         <div x-data="{ open: {{ request()->routeIs('rapor.finalization.*') ? 'true' : 'false' }} }" class="mt-4 flex flex-col gap-1">
             <button @click="open = !open"
                 class="mb-2 flex w-full cursor-pointer items-center justify-between px-3 text-sm font-bold text-foreground focus:outline-none">
@@ -194,7 +188,6 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
                 <i data-lucide="chevron-down" class="size-4 text-secondary transition-transform duration-300"
                     :class="open ? 'rotate-180' : ''"></i>
             </button>
-
             <div x-show="open" x-collapse class="flex flex-col gap-1">
                 <a href="#" class="group cursor-pointer">
                     <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('rapor.finalization.configuration.*') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
@@ -225,7 +218,6 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
                 </a>
             </div>
         </div>
-
         {{-- Pengguna --}}
         <div x-data="{ open: {{ request()->routeIs('users.*', 'profile.*') ? 'true' : 'false' }} }" class="mt-4 flex flex-col gap-1">
             <button @click="open = !open"
@@ -234,7 +226,6 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
                 <i data-lucide="chevron-down" class="size-4 text-secondary transition-transform duration-300"
                     :class="open ? 'rotate-180' : ''"></i>
             </button>
-
             <div x-show="open" x-collapse class="flex flex-col gap-1">
                 @if (($raporRole ?? '') === 'superadmin')
                 {{-- Daftar Pengguna (route dimatikan sementara ke #) --}}
@@ -250,7 +241,6 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
                     </div>
                 </a>
                 @endif
-
                 {{-- Profil Saya (route dimatikan sementara ke #) --}}
                 <a href="#" class="group cursor-pointer">
                     <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('profile.*') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
@@ -265,9 +255,7 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
                 </a>
             </div>
         </div>
-
     </div>
-
     <div class="absolute inset-x-0 bottom-0 border-t border-border bg-white p-4">
         <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">

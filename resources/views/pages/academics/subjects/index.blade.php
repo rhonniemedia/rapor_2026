@@ -15,8 +15,8 @@ $tabs = [
 $cards = [
 'subject' => ['title' => 'Daftar Mata Pelajaran', 'desc' => 'Master mata pelajaran umum dan agama beserta statusnya.', 'search' => 'Cari mata pelajaran, kode, atau agama...'],
 'group' => ['title' => 'Kelompok Mata Pelajaran', 'desc' => 'Pengelompokan mata pelajaran yang tampil pada rapor.', 'search' => 'Cari kelompok...'],
-'curriculum' => ['title' => 'Relasi Kurikulum', 'desc' => 'Mata pelajaran yang dipasang pada kurikulum, per tingkat kelas.', 'search' => 'Cari kurikulum atau mapel...'],
-'major' => ['title' => 'Relasi Jurusan', 'desc' => 'Mata pelajaran yang berlaku untuk masing-masing jurusan.', 'search' => 'Cari jurusan atau mapel...'],
+'curriculum' => ['title' => 'Relasi Kurikulum', 'desc' => 'Mata pelajaran yang dipasang pada kurikulum, per tingkat kelas.', 'search' => 'Cari kurikulum, mapel, atau kelompok...'],
+'major' => ['title' => 'Relasi Jurusan', 'desc' => 'Mata pelajaran yang berlaku untuk masing-masing jurusan.', 'search' => 'Cari mapel, jurusan, atau kurikulum...'],
 ];
 @endphp
 
@@ -61,6 +61,7 @@ $cards = [
                 <span>Segarkan</span>
             </a>
 
+            {{-- Tombol Tambah: Mata Pelajaran --}}
             <button type="button"
                 x-show="activeTab === 'subject'"
                 hx-get="{{ route('academics.subjects.create') }}"
@@ -71,17 +72,41 @@ $cards = [
                 <span>Tambah Mata Pelajaran</span>
             </button>
 
-            @foreach ($tabs as $key => $tab)
-            @if ($key !== 'subject')
+            {{-- Tombol Tambah: Kelompok Mapel --}}
             <button type="button"
-                x-show="activeTab === '{{ $key }}'"
+                x-show="activeTab === 'group'"
                 x-cloak
+                hx-get="{{ route('academics.subjects.groups.create') }}"
+                hx-target="#modal-container"
+                hx-swap="innerHTML"
                 class="inline-flex items-center justify-center gap-2 h-10 sm:h-11 px-4 sm:px-5 rounded-full bg-primary text-white font-semibold text-xs sm:text-sm hover:bg-primary/90 shadow-sm shadow-primary/25 transition-all cursor-pointer whitespace-nowrap">
                 <i data-lucide="plus" class="size-4 shrink-0"></i>
-                <span>{{ $tab['add'] }}</span>
+                <span>Tambah Kelompok</span>
             </button>
-            @endif
-            @endforeach
+
+            {{-- Tombol Tambah: Relasi Kurikulum --}}
+            <button type="button"
+                x-show="activeTab === 'curriculum'"
+                x-cloak
+                hx-get="{{ route('academics.subjects.curriculum-subjects.create') }}"
+                hx-target="#modal-container"
+                hx-swap="innerHTML"
+                class="inline-flex items-center justify-center gap-2 h-10 sm:h-11 px-4 sm:px-5 rounded-full bg-primary text-white font-semibold text-xs sm:text-sm hover:bg-primary/90 shadow-sm shadow-primary/25 transition-all cursor-pointer whitespace-nowrap">
+                <i data-lucide="plus" class="size-4 shrink-0"></i>
+                <span>Tambah Relasi Kurikulum</span>
+            </button>
+
+            {{-- Tombol Tambah: Relasi Jurusan --}}
+            <button type="button"
+                x-show="activeTab === 'major'"
+                x-cloak
+                hx-get="{{ route('academics.subjects.concentration-subjects.create') }}"
+                hx-target="#modal-container"
+                hx-swap="innerHTML"
+                class="inline-flex items-center justify-center gap-2 h-10 sm:h-11 px-4 sm:px-5 rounded-full bg-primary text-white font-semibold text-xs sm:text-sm hover:bg-primary/90 shadow-sm shadow-primary/25 transition-all cursor-pointer whitespace-nowrap">
+                <i data-lucide="plus" class="size-4 shrink-0"></i>
+                <span>Tambah Relasi Jurusan</span>
+            </button>
         </div>
     </div>
 
@@ -136,7 +161,7 @@ $cards = [
                             hx-target="#subjects-container"
                             hx-select="#subjects-container"
                             hx-swap="outerHTML"
-                            hx-include="#subjects-filter-form"
+                            hx-include="#subjects-filter-form, [name=group_search], [name=cs_search], [name=ms_search]"
                             hx-push-url="true"
                             class="h-10 sm:h-11 w-full bg-white border rounded-xl pl-10 pr-9 text-xs sm:text-sm focus:outline-none focus:border-primary transition-all"
                             :class="searchQuery.length > 0 ? 'border-primary/60 text-foreground font-medium' : 'border-border text-foreground'">
@@ -166,20 +191,125 @@ $cards = [
                         </span>
                     </button>
                 </div>
-                @else
-                <div class="relative w-full sm:w-60 xl:w-72 flex items-center shrink-0">
-                    <i data-lucide="search" class="absolute left-3.5 size-4 text-secondary pointer-events-none"></i>
-                    <input type="text" placeholder="{{ $cards[$key]['search'] }}" autocomplete="off"
-                        oninput="const q=this.value.toLowerCase();this.closest('[data-tab-card]').querySelectorAll('[data-search]').forEach(el=>{el.style.display=el.dataset.search.toLowerCase().includes(q)?'':'none'})"
-                        class="h-10 sm:h-11 w-full bg-white border border-border rounded-xl pl-10 pr-4 text-xs sm:text-sm text-foreground focus:outline-none focus:border-primary transition-all">
+                @elseif ($key === 'group')
+                <div class="flex items-center gap-2 w-full sm:w-auto shrink-0" x-data="{ groupQuery: @js($groupSearch ?? '') }">
+                    <div class="relative flex-1 sm:w-60 xl:w-72 flex items-center">
+                        <i data-lucide="search"
+                            class="absolute left-3.5 size-4 transition-colors pointer-events-none"
+                            :class="groupQuery.length > 0 ? 'text-primary' : 'text-secondary'"></i>
+
+                        <input
+                            x-ref="groupSearchInput"
+                            type="text"
+                            name="group_search"
+                            x-model="groupQuery"
+                            placeholder="{{ $cards[$key]['search'] }}"
+                            autocomplete="off"
+                            hx-get="{{ route('academics.subjects.index') }}"
+                            hx-trigger="keyup changed delay:400ms, search"
+                            hx-target="#groups-container"
+                            hx-select="#groups-container"
+                            hx-swap="outerHTML"
+                            hx-include="#subjects-filter-form, [name=search], [name=cs_search], [name=ms_search]"
+                            hx-push-url="true"
+                            class="h-10 sm:h-11 w-full bg-white border rounded-xl pl-10 pr-9 text-xs sm:text-sm focus:outline-none focus:border-primary transition-all"
+                            :class="groupQuery.length > 0 ? 'border-primary/60 text-foreground font-medium' : 'border-border text-foreground'">
+
+                        <button
+                            type="button"
+                            x-show="groupQuery.length > 0"
+                            x-cloak
+                            title="Hapus pencarian"
+                            aria-label="Hapus pencarian"
+                            @click="groupQuery = ''; $nextTick(() => $refs.groupSearchInput.dispatchEvent(new Event('search')))"
+                            class="absolute right-2.5 flex items-center justify-center size-5 rounded-full bg-slate-100 hover:bg-error/10 text-secondary hover:text-error transition-colors cursor-pointer focus:outline-none">
+                            <i data-lucide="x" class="size-3"></i>
+                        </button>
+                    </div>
+                </div>
+                @elseif ($key === 'curriculum')
+                <div class="flex items-center gap-2 w-full sm:w-auto shrink-0" x-data="{ csQuery: @js($csSearch ?? '') }">
+                    <div class="relative flex-1 sm:w-60 xl:w-72 flex items-center">
+                        <i data-lucide="search"
+                            class="absolute left-3.5 size-4 transition-colors pointer-events-none"
+                            :class="csQuery.length > 0 ? 'text-primary' : 'text-secondary'"></i>
+
+                        <input
+                            x-ref="csSearchInput"
+                            type="text"
+                            name="cs_search"
+                            x-model="csQuery"
+                            placeholder="{{ $cards[$key]['search'] }}"
+                            autocomplete="off"
+                            hx-get="{{ route('academics.subjects.index') }}"
+                            hx-trigger="keyup changed delay:400ms, search"
+                            hx-target="#curriculum-subjects-container"
+                            hx-select="#curriculum-subjects-container"
+                            hx-swap="outerHTML"
+                            hx-include="#subjects-filter-form, [name=search], [name=group_search], [name=ms_search]"
+                            hx-push-url="true"
+                            class="h-10 sm:h-11 w-full bg-white border rounded-xl pl-10 pr-9 text-xs sm:text-sm focus:outline-none focus:border-primary transition-all"
+                            :class="csQuery.length > 0 ? 'border-primary/60 text-foreground font-medium' : 'border-border text-foreground'">
+
+                        <button
+                            type="button"
+                            x-show="csQuery.length > 0"
+                            x-cloak
+                            title="Hapus pencarian"
+                            aria-label="Hapus pencarian"
+                            @click="csQuery = ''; $nextTick(() => $refs.csSearchInput.dispatchEvent(new Event('search')))"
+                            class="absolute right-2.5 flex items-center justify-center size-5 rounded-full bg-slate-100 hover:bg-error/10 text-secondary hover:text-error transition-colors cursor-pointer focus:outline-none">
+                            <i data-lucide="x" class="size-3"></i>
+                        </button>
+                    </div>
+                </div>
+                @elseif ($key === 'major')
+                <div class="flex items-center gap-2 w-full sm:w-auto shrink-0" x-data="{ msQuery: @js($msSearch ?? '') }">
+                    <div class="relative flex-1 sm:w-60 xl:w-72 flex items-center">
+                        <i data-lucide="search"
+                            class="absolute left-3.5 size-4 transition-colors pointer-events-none"
+                            :class="msQuery.length > 0 ? 'text-primary' : 'text-secondary'"></i>
+
+                        <input
+                            x-ref="msSearchInput"
+                            type="text"
+                            name="ms_search"
+                            x-model="msQuery"
+                            placeholder="{{ $cards[$key]['search'] }}"
+                            autocomplete="off"
+                            hx-get="{{ route('academics.subjects.index') }}"
+                            hx-trigger="keyup changed delay:400ms, search"
+                            hx-target="#major-subjects-container"
+                            hx-select="#major-subjects-container"
+                            hx-swap="outerHTML"
+                            hx-include="#subjects-filter-form, [name=search], [name=group_search], [name=cs_search]"
+                            hx-push-url="true"
+                            class="h-10 sm:h-11 w-full bg-white border rounded-xl pl-10 pr-9 text-xs sm:text-sm focus:outline-none focus:border-primary transition-all"
+                            :class="msQuery.length > 0 ? 'border-primary/60 text-foreground font-medium' : 'border-border text-foreground'">
+
+                        <button
+                            type="button"
+                            x-show="msQuery.length > 0"
+                            x-cloak
+                            title="Hapus pencarian"
+                            aria-label="Hapus pencarian"
+                            @click="msQuery = ''; $nextTick(() => $refs.msSearchInput.dispatchEvent(new Event('search')))"
+                            class="absolute right-2.5 flex items-center justify-center size-5 rounded-full bg-slate-100 hover:bg-error/10 text-secondary hover:text-error transition-colors cursor-pointer focus:outline-none">
+                            <i data-lucide="x" class="size-3"></i>
+                        </button>
+                    </div>
                 </div>
                 @endif
             </div>
 
             @if ($key === 'subject')
             @include('pages.academics.subjects.subject._table', compact('subjects'))
-            @else
-            @include('pages.academics.subjects.' . $key . '._table')
+            @elseif ($key === 'group')
+            @include('pages.academics.subjects.group._table', compact('groups'))
+            @elseif ($key === 'curriculum')
+            @include('pages.academics.subjects.curriculum._table', compact('curriculumSubjects'))
+            @elseif ($key === 'major')
+            @include('pages.academics.subjects.major._table', compact('majorSubjects'))
             @endif
         </div>
     </div>

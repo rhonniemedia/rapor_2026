@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Academics\Subjects;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Admin\Rapor\SubjectRequest;
+use App\Http\Requests\Rapor\SubjectRequest;
+use App\Models\Rapor\ConcentrationSubject;
+use App\Models\Rapor\CurriculumSubject;
 use App\Models\Rapor\Subject;
+use App\Models\Rapor\SubjectGroup;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
 
@@ -16,10 +19,49 @@ class SubjectController extends Controller
     public function index(Request $request)
     {
         $filters = $this->filters($request->query());
+        $groupFilters = SubjectGroupController::filters($request->query());
+        $csFilters = CurriculumSubjectController::filters($request->query());
+        $msFilters = ConcentrationSubjectController::filters($request->query());
+
+        $baseAppends = array_filter([
+            'search' => $filters['search'],
+            'filter_status' => $filters['status'],
+            'filter_category' => $filters['category'],
+            'group_search' => $groupFilters['search'],
+            'cs_search' => $csFilters['search'],
+            'cs_grade' => $csFilters['grade_level'],
+            'ms_search' => $msFilters['search'],
+        ], fn($v) => $v !== null && $v !== '');
 
         return view(self::VIEW . '.index', [
-            'subjects' => $this->paginate($filters),
+            'subjects' => $this->paginate($filters, $baseAppends),
+            'groups' => SubjectGroup::paginateForTab(
+                $groupFilters['search'],
+                $groupFilters['page'],
+                SubjectGroupController::perPage(),
+                route('academics.subjects.index'),
+                $baseAppends
+            ),
+            'curriculumSubjects' => CurriculumSubject::paginateForTab(
+                $csFilters['search'],
+                $csFilters['grade_level'],
+                $csFilters['page'],
+                CurriculumSubjectController::perPage(),
+                route('academics.subjects.index'),
+                $baseAppends
+            ),
+            'majorSubjects' => ConcentrationSubject::paginateForTab(
+                $msFilters['search'],
+                $msFilters['page'],
+                ConcentrationSubjectController::perPage(),
+                route('academics.subjects.index'),
+                $baseAppends
+            ),
             'search' => $filters['search'],
+            'groupSearch' => $groupFilters['search'],
+            'csSearch' => $csFilters['search'],
+            'csGrade' => $csFilters['grade_level'],
+            'msSearch' => $msFilters['search'],
             'filterStatus' => $filters['status'],
             'filterCategory' => $filters['category'],
             'statusOptions' => Subject::statusOptions(),
@@ -114,16 +156,17 @@ class SubjectController extends Controller
         ];
     }
 
-    private function listParams(array $filters): array
+    private function listParams(array $filters, array $groupFilters = []): array
     {
         return array_filter([
             'search' => $filters['search'],
             'filter_status' => $filters['status'],
             'filter_category' => $filters['category'],
+            'group_search' => $groupFilters['search'] ?? '',
         ]);
     }
 
-    private function paginate(array $filters): LengthAwarePaginator
+    private function paginate(array $filters, array $groupFilters = []): LengthAwarePaginator
     {
         return Subject::query()
             ->search($filters['search'])
@@ -134,7 +177,7 @@ class SubjectController extends Controller
             ->orderBy('name')
             ->paginate(self::PER_PAGE, ['*'], 'page', $filters['page'])
             ->withPath(route('academics.subjects.index'))
-            ->appends($this->listParams($filters));
+            ->appends($this->listParams($filters, $groupFilters));
     }
 
     private function tableResponse(Request $request, array $headers = [])

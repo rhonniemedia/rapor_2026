@@ -1,13 +1,26 @@
 <?php
 
 use App\Http\Controllers\Academics\Curriculum\CurriculumController;
+use App\Http\Controllers\Academics\Extracurriculars\ExtracurricularController;
+use App\Http\Controllers\Academics\Outcomes\CocurricularOutcomeController;
+use App\Http\Controllers\Academics\Outcomes\ExtracurricularOutcomeController;
+use App\Http\Controllers\Academics\Outcomes\OutcomeController;
+use App\Http\Controllers\Academics\Subjects\ConcentrationSubjectController;
+use App\Http\Controllers\Academics\Subjects\CurriculumSubjectController;
 use App\Http\Controllers\Academics\Subjects\SubjectController;
+use App\Http\Controllers\Academics\Subjects\SubjectGroupController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Home\HomeController;
 use App\Http\Controllers\Settings\AcademicPeriodController;
 use App\Http\Middleware\AuthorizeAppAccess;
 use App\Http\Middleware\ShareAcademicPeriod;
 use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Publik / Auth
+|--------------------------------------------------------------------------
+*/
 
 Route::get('/', fn() => redirect()->route('home'));
 
@@ -16,21 +29,36 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [LoginController::class, 'authenticate']);
 });
 
-Route::post('/logout', [LoginController::class, 'logout'])->name('logout')->middleware('auth');
+Route::post('/logout', [LoginController::class, 'logout'])
+    ->middleware('auth')
+    ->name('logout');
 
-// Every page of the app: logged in, any role of this app, semester context shared with the views.
+/*
+|--------------------------------------------------------------------------
+| Halaman aplikasi
+|--------------------------------------------------------------------------
+| Login + punya salah satu role aplikasi ini + konteks semester dibagikan ke view.
+| Fitur kerja (nilai, absensi, rapor, ...) ditambahkan per tahap dan dilindungi
+| dengan ->middleware('can:use-rapor') serta Policy pada objeknya.
+*/
+
 Route::middleware(['auth', AuthorizeAppAccess::class, ShareAcademicPeriod::class])->group(function () {
 
     Route::get('/home', [HomeController::class, 'index'])->name('home');
 
-    // Semester being viewed (topbar picker). Session only.
-    Route::post('/academic-period', [AcademicPeriodController::class, 'update'])->name('academic-period.update');
-    Route::post('/academic-period/reset', [AcademicPeriodController::class, 'reset'])->name('academic-period.reset');
+    // Semester yang sedang dilihat (topbar picker). Hanya session.
+    Route::controller(AcademicPeriodController::class)->prefix('academic-period')->name('academic-period.')->group(function () {
+        Route::post('/', 'update')->name('update');
+        Route::post('/reset', 'reset')->name('reset');
+    });
 
-    // Working features (scores, attendance, reports, ...) are added per stage and are protected with
-    // ->middleware('can:use-rapor') plus Policies on the objects.
+    /*
+    |----------------------------------------------------------------------
+    | Relasi Akademik (CRUD lewat modal HTMX)
+    |----------------------------------------------------------------------
+    */
 
-    // Relasi Akademik: kurikulum (CRUD lewat modal HTMX).
+    // Kurikulum (nama route tetap `rapor.curricula.*` agar view lama tidak rusak)
     Route::prefix('academics/curriculum')->name('rapor.curricula.')->controller(CurriculumController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/create', 'create')->name('create');
@@ -41,20 +69,94 @@ Route::middleware(['auth', AuthorizeAppAccess::class, ShareAcademicPeriod::class
         Route::get('/{curriculum}/delete', 'confirmDelete')->name('confirm-delete');
         Route::delete('/{curriculum}', 'destroy')->name('destroy');
     });
-});
 
-Route::middleware(['auth', AuthorizeAppAccess::class, ShareAcademicPeriod::class])->group(function () {
-    Route::prefix('academics/subjects')
-        ->name('academics.subjects.')
-        ->controller(SubjectController::class)
-        ->group(function () {
+    Route::prefix('academics')->name('academics.')->group(function () {
+
+        // Mata pelajaran
+        // Sub-resource didaftarkan lebih dulu agar tidak tertimpa wildcard /subjects/{subject}.
+        Route::prefix('subjects')->name('subjects.')->group(function () {
+
+            Route::controller(SubjectGroupController::class)->prefix('groups')->name('groups.')->group(function () {
+                Route::get('/create', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/{group}/edit', 'edit')->name('edit');
+                Route::put('/{group}', 'update')->name('update');
+                Route::get('/{group}/delete', 'confirmDelete')->name('confirm-delete');
+                Route::delete('/{group}', 'destroy')->name('destroy');
+            });
+
+            Route::controller(CurriculumSubjectController::class)->prefix('curriculum-subjects')->name('curriculum-subjects.')->group(function () {
+                Route::get('/create', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/{curriculumSubject}/edit', 'edit')->name('edit');
+                Route::put('/{curriculumSubject}', 'update')->name('update');
+                Route::get('/{curriculumSubject}/delete', 'confirmDelete')->name('confirm-delete');
+                Route::delete('/{curriculumSubject}', 'destroy')->name('destroy');
+            });
+
+            Route::controller(ConcentrationSubjectController::class)->prefix('concentration-subjects')->name('concentration-subjects.')->group(function () {
+                Route::get('/create', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/{concentrationSubject}/edit', 'edit')->name('edit');
+                Route::put('/{concentrationSubject}', 'update')->name('update');
+                Route::get('/{concentrationSubject}/delete', 'confirmDelete')->name('confirm-delete');
+                Route::delete('/{concentrationSubject}', 'destroy')->name('destroy');
+            });
+
+            Route::controller(SubjectController::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/create', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/{subject}/edit', 'edit')->name('edit');
+                Route::put('/{subject}', 'update')->name('update');
+                Route::patch('/{subject}/status', 'toggleStatus')->name('toggle-status');
+                Route::get('/{subject}/delete', 'confirmDelete')->name('confirm-delete');
+                Route::delete('/{subject}', 'destroy')->name('destroy');
+            });
+        });
+
+        // Ekstrakurikuler
+        Route::prefix('extracurriculars')->name('extracurriculars.')->controller(ExtracurricularController::class)->group(function () {
             Route::get('/', 'index')->name('index');
             Route::get('/create', 'create')->name('create');
             Route::post('/', 'store')->name('store');
-            Route::get('/{subject}/edit', 'edit')->name('edit');
-            Route::put('/{subject}', 'update')->name('update');
-            Route::patch('/{subject}/status', 'toggleStatus')->name('toggle-status');
-            Route::get('/{subject}/delete', 'confirmDelete')->name('confirm-delete');
-            Route::delete('/{subject}', 'destroy')->name('destroy');
+            Route::get('/{extracurricular}/edit', 'edit')->name('edit');
+            Route::put('/{extracurricular}', 'update')->name('update');
+            Route::patch('/{extracurricular}/status', 'toggleStatus')->name('toggle-status');
+            Route::get('/{extracurricular}/delete', 'confirmDelete')->name('confirm-delete');
+            Route::delete('/{extracurricular}', 'destroy')->name('destroy');
         });
+
+        // Capaian (outcomes)
+        Route::prefix('outcomes')->name('outcomes.')->group(function () {
+            Route::get('/', [OutcomeController::class, 'index'])->name('index');
+
+            Route::prefix('grades')->name('grades.')->controller(OutcomeController::class)->group(function () {
+                Route::get('/create', 'createGrade')->name('create');
+                Route::post('/', 'storeGrade')->name('store');
+                Route::get('/{gradeOutcome}/edit', 'editGrade')->name('edit');
+                Route::put('/{gradeOutcome}', 'updateGrade')->name('update');
+                Route::get('/{gradeOutcome}/delete', 'confirmDeleteGrade')->name('confirm-delete');
+                Route::delete('/{gradeOutcome}', 'destroyGrade')->name('destroy');
+            });
+
+            Route::prefix('cocurriculars')->name('cocurriculars.')->controller(CocurricularOutcomeController::class)->group(function () {
+                Route::get('/create', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/{cocurricularOutcome}/edit', 'edit')->name('edit');
+                Route::put('/{cocurricularOutcome}', 'update')->name('update');
+                Route::get('/{cocurricularOutcome}/delete', 'confirmDelete')->name('confirm-delete');
+                Route::delete('/{cocurricularOutcome}', 'destroy')->name('destroy');
+            });
+
+            Route::prefix('extracurriculars')->name('extracurriculars.')->controller(ExtracurricularOutcomeController::class)->group(function () {
+                Route::get('/create', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/{extracurricularOutcome}/edit', 'edit')->name('edit');
+                Route::put('/{extracurricularOutcome}', 'update')->name('update');
+                Route::get('/{extracurricularOutcome}/delete', 'confirmDelete')->name('confirm-delete');
+                Route::delete('/{extracurricularOutcome}', 'destroy')->name('destroy');
+            });
+        });
+    });
 });
