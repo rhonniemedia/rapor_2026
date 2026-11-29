@@ -121,7 +121,15 @@ $cards = [
                         <i data-lucide="{{ $tab['icon'] }}" class="size-5"></i>
                     </div>
                     <div class="min-w-0">
-                        <h2 class="text-base sm:text-lg font-bold text-foreground leading-snug">{{ $c['title'] }}</h2>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="text-base sm:text-lg font-bold text-foreground leading-snug">{{ $c['title'] }}</h2>
+                            @if ($currentAcademicPeriod ?? null)
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-primary/10 text-primary px-2.5 py-0.5 text-xs font-semibold">
+                                <i data-lucide="calendar-days" class="size-3.5"></i>
+                                {{ $currentAcademicPeriod->label }}
+                            </span>
+                            @endif
+                        </div>
                         <p class="text-xs sm:text-sm text-secondary mt-0.5 leading-relaxed">{{ $c['desc'] }}</p>
                     </div>
                 </div>
@@ -174,6 +182,5 @@ $cards = [
     </div>
     @endforeach
 
-    <div id="modal-container"></div>
 </div>
 @endsection

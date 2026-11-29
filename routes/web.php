@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Academics\Curriculum\CurriculumController;
+use App\Http\Controllers\Academics\Relations\CurriculumController;
 use App\Http\Controllers\Academics\Extracurriculars\ExtracurricularController;
 use App\Http\Controllers\Academics\Outcomes\CocurricularOutcomeController;
 use App\Http\Controllers\Academics\Outcomes\ExtracurricularOutcomeController;

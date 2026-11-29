@@ -22,7 +22,9 @@ $descriptionValue = old('description', $item->description ?? '');
                 </div>
                 <div class="min-w-0">
                     <h3 class="font-bold text-foreground text-base sm:text-lg leading-tight truncate">{{ $modalTitle }}</h3>
-                    <p class="text-xs sm:text-sm text-secondary mt-0.5 truncate">Deskripsi capaian nilai mata pelajaran rapor</p>
+                    <p class="text-xs sm:text-sm text-secondary mt-0.5 truncate">
+                        Semester: <span class="font-semibold text-foreground">{{ ($isEdit ? $item->semester?->label : null) ?? $currentAcademicPeriod?->label ?? '-' }}</span>
+                    </p>
                 </div>
             </div>
 

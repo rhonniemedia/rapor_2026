@@ -27,7 +27,7 @@
                         <div class="min-w-0 flex-1">
                             <x-ui.table.text :text="$c->name" class="font-semibold text-foreground text-sm" />
                             <div class="flex items-center gap-1.5 text-xs text-secondary mt-1 min-w-0">
-                                <span class="font-mono font-semibold text-foreground/80">{{ $c->code }}</span>
+                                <span class="font-semibold text-foreground/80">{{ $c->code }}</span>
                                 @if ($c->description)
                                 <span class="text-secondary/50">•</span>
                                 <span class="truncate" title="{{ $c->description }}">{{ $c->description }}</span>

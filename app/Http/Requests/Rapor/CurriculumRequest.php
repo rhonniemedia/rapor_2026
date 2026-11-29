@@ -33,8 +33,8 @@ class CurriculumRequest extends FormRequest
         $ignoreId = $bound instanceof Curriculum ? $bound->id : null;
 
         return [
-            'name' => ['required', 'string', 'max:255', Rule::unique('rapor_curricula', 'name')->ignore($ignoreId)],
-            'code' => ['required', 'string', 'max:50', Rule::unique('rapor_curricula', 'code')->ignore($ignoreId)],
+            'name' => ['required', 'string', 'max:255', Rule::unique(Curriculum::class, 'name')->ignore($ignoreId)],
+            'code' => ['required', 'string', 'max:50',  Rule::unique(Curriculum::class, 'code')->ignore($ignoreId)],
             'description' => ['nullable', 'string', 'max:1000'],
             'status' => ['required', Rule::in([Curriculum::STATUS_ACTIVE, Curriculum::STATUS_ARCHIVED])],
         ];

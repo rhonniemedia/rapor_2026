@@ -8,13 +8,16 @@
                 <i data-lucide="trash-2" class="size-7"></i>
             </div>
 
-            <h3 class="mt-4 font-bold text-foreground text-lg">Hapus Relasi Kurikulum?</h3>
+            <h3 class="mt-4 font-bold text-foreground text-lg">Hapus Struktur Kurikulum?</h3>
             <p class="mt-1 text-sm font-semibold text-foreground">
                 {{ $curriculumSubject->subject?->name ?? '-' }}
-                <span class="text-secondary font-normal">({{ $curriculumSubject->gradeLabel() }})</span>
+                <span class="text-secondary font-normal">({{ $curriculumSubject->gradeLabel() }} • {{ $curriculumSubject->typeLabel() }})</span>
             </p>
             <p class="mt-0.5 text-xs text-secondary">
                 Kurikulum: <span class="font-medium text-foreground">{{ $curriculumSubject->curriculum?->name ?? '-' }}</span>
+            </p>
+            <p class="mt-0.5 text-xs text-secondary">
+                Jurusan: <span class="font-medium text-foreground">{{ $curriculumSubject->concentration?->name ?? 'Semua Jurusan (Umum)' }}</span>
             </p>
 
             <p class="mt-3 text-sm text-secondary leading-relaxed">

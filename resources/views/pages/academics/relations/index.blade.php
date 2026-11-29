@@ -226,6 +226,6 @@
     ])
 
     {{-- Tempat modal tambah / edit / hapus dimuat lewat HTMX --}}
-    <div id="modal-container"></div>
+
 </div>
 @endsection

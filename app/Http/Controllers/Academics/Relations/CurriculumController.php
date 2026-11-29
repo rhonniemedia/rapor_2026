@@ -1,9 +1,9 @@
 <?php
 
-namespace App\Http\Controllers\Academics\Curriculum;
+namespace App\Http\Controllers\Academics\Relations;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Admin\Rapor\CurriculumRequest;
+use App\Http\Requests\Rapor\CurriculumRequest;
 use App\Models\CoreAcademicYear;
 use App\Models\Rapor\Curriculum;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;

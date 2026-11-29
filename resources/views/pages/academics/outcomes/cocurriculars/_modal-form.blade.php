@@ -22,7 +22,9 @@ $descriptionValue = old('description', $item->description ?? '');
                 </div>
                 <div class="min-w-0">
                     <h3 class="font-bold text-foreground text-base sm:text-lg leading-tight truncate">{{ $modalTitle }}</h3>
-                    <p class="text-xs sm:text-sm text-secondary mt-0.5 truncate">Deskripsi capaian kegiatan kokurikuler</p>
+                    <p class="text-xs sm:text-sm text-secondary mt-0.5 truncate">
+                        Semester: <span class="font-semibold text-foreground">{{ ($isEdit ? $item->semester?->label : null) ?? $currentAcademicPeriod?->label ?? '-' }}</span>
+                    </p>
                 </div>
             </div>
 
@@ -52,10 +54,10 @@ $descriptionValue = old('description', $item->description ?? '');
                         <label class="block text-sm font-medium text-foreground mb-1.5">Judul / Aspek Kokurikuler <span class="text-error">*</span></label>
                         <input type="text" name="name" value="{{ $nameValue }}" maxlength="255"
                             placeholder="mis. Projek Penguatan Profil Pelajar Pancasila"
-                            class="w-full rounded-xl border {{ $errors->has('name') ? 'border-error' : 'border-border' }} px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary">
-                        @error('name')
-                        <p class="text-xs text-error mt-1">{{ $message }}</p>
-                        @enderror
+                            class="w-full rounded-xl border {{ $errors->has('subdimension') || $errors->has('name') ? 'border-error' : 'border-border' }} px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary">
+                        @if ($errors->has('subdimension') || $errors->has('name'))
+                        <p class="text-xs text-error mt-1">{{ $errors->first('subdimension') ?: $errors->first('name') }}</p>
+                        @endif
                     </div>
 
                     <div>

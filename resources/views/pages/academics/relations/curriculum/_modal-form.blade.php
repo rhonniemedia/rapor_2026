@@ -73,7 +73,7 @@ $statusValue = old('status', $curriculum->status ?? 'active');
                         <label class="block text-sm font-medium text-foreground mb-1.5">Kode <span class="text-error">*</span></label>
                         <input type="text" name="code" value="{{ $codeValue }}" maxlength="50"
                             placeholder="mis. MERDEKA"
-                            class="w-full rounded-xl border {{ $errors->has('code') ? 'border-error' : 'border-border' }} px-3.5 py-2.5 text-sm font-mono uppercase focus:ring-2 focus:ring-primary/20 focus:border-primary">
+                            class="w-full rounded-xl border {{ $errors->has('code') ? 'border-error' : 'border-border' }} px-3.5 py-2.5 text-sm uppercase focus:ring-2 focus:ring-primary/20 focus:border-primary">
                         @error('code')
                         <p class="text-xs text-error mt-1">{{ $message }}</p>
                         @enderror

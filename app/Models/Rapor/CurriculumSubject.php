@@ -2,8 +2,9 @@
 
 namespace App\Models\Rapor;
 
+use App\Models\CoreConcentration;
+use App\Models\CoreSemester;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,17 +13,25 @@ class CurriculumSubject extends Model
 {
     use HasUuids;
 
+    protected $table = 'rapor_curriculum_subjects';
+
     public const GRADE_10 = 10;
     public const GRADE_11 = 11;
     public const GRADE_12 = 12;
 
-    protected $table = 'rapor_curriculum_subjects';
+    public const TYPE_REQUIRED = 'required';
+    public const TYPE_ELECTIVE = 'elective';
+
+    public const GENERAL_CONCENTRATION_KEY = '00000000-0000-0000-0000-000000000000';
 
     protected $fillable = [
+        'semester_id',
         'curriculum_id',
         'subject_id',
         'subject_group_id',
+        'concentration_id',
         'grade_level',
+        'type',
         'sort_order',
     ];
 
@@ -30,21 +39,31 @@ class CurriculumSubject extends Model
     {
         return [
             'grade_level' => 'integer',
-            'sort_order' => 'integer',
+            'sort_order'  => 'integer',
         ];
     }
 
-    public static function gradeLevels(): array
+    protected static function booted(): void
     {
-        return [self::GRADE_10, self::GRADE_11, self::GRADE_12];
+        static::saving(function (self $model): void {
+            $model->concentration_key = $model->concentration_id ?: self::GENERAL_CONCENTRATION_KEY;
+        });
     }
 
     public static function gradeOptions(): array
     {
         return [
-            ['value' => (string) self::GRADE_10, 'label' => 'Kelas X (10)'],
-            ['value' => (string) self::GRADE_11, 'label' => 'Kelas XI (11)'],
-            ['value' => (string) self::GRADE_12, 'label' => 'Kelas XII (12)'],
+            self::GRADE_10 => 'Kelas X (10)',
+            self::GRADE_11 => 'Kelas XI (11)',
+            self::GRADE_12 => 'Kelas XII (12)',
+        ];
+    }
+
+    public static function typeOptions(): array
+    {
+        return [
+            self::TYPE_REQUIRED => 'Wajib',
+            self::TYPE_ELECTIVE => 'Pilihan',
         ];
     }
 
@@ -54,8 +73,23 @@ class CurriculumSubject extends Model
             self::GRADE_10 => 'Kelas X',
             self::GRADE_11 => 'Kelas XI',
             self::GRADE_12 => 'Kelas XII',
-            default => 'Tingkat ' . $this->grade_level,
+            default        => 'Tingkat ' . $this->grade_level,
         };
+    }
+
+    public function typeLabel(): string
+    {
+        return self::typeOptions()[$this->type] ?? ucfirst((string) $this->type);
+    }
+
+    public function isGeneral(): bool
+    {
+        return blank($this->concentration_id);
+    }
+
+    public function semester(): BelongsTo
+    {
+        return $this->belongsTo(CoreSemester::class, 'semester_id');
     }
 
     public function curriculum(): BelongsTo
@@ -73,58 +107,50 @@ class CurriculumSubject extends Model
         return $this->belongsTo(SubjectGroup::class, 'subject_group_id');
     }
 
-    public function scopeSearch(Builder $query, ?string $term): Builder
+    public function concentration(): BelongsTo
     {
-        $term = trim((string) $term);
-
-        if ($term === '') {
-            return $query;
-        }
-
-        return $query->where(function (Builder $sub) use ($term) {
-            $sub->whereHas('curriculum', function (Builder $c) use ($term) {
-                $c->where('name', 'like', "%{$term}%")
-                    ->orWhere('code', 'like', "%{$term}%");
-            })->orWhereHas('subject', function (Builder $s) use ($term) {
-                $s->where('name', 'like', "%{$term}%")
-                    ->orWhere('code', 'like', "%{$term}%");
-            })->orWhereHas('subjectGroup', function (Builder $g) use ($term) {
-                $g->where('name', 'like', "%{$term}%")
-                    ->orWhere('code', 'like', "%{$term}%");
-            });
-        });
-    }
-
-    public function scopeOfGrade(Builder $query, ?int $grade): Builder
-    {
-        if (! in_array($grade, self::gradeLevels(), true)) {
-            return $query;
-        }
-
-        return $query->where('grade_level', $grade);
+        return $this->belongsTo(CoreConcentration::class, 'concentration_id');
     }
 
     public static function paginateForTab(
-        string $search,
-        ?int $gradeLevel,
-        int $page,
-        int $perPage,
-        string $path,
+        ?string $semesterId,
+        string $search = '',
+        ?int $gradeLevel = null,
+        ?string $concentrationId = null,
+        int $page = 1,
+        int $perPage = 10,
+        ?string $path = null,
         array $appends = []
     ): LengthAwarePaginator {
-        $queryAppends = array_filter(array_merge($appends, [
-            'cs_search' => $search,
-            'cs_grade' => $gradeLevel,
-        ]), fn($v) => $v !== null && $v !== '');
-
-        return static::query()
-            ->with(['curriculum', 'subject', 'subjectGroup'])
-            ->search($search)
-            ->ofGrade($gradeLevel)
+        return self::query()
+            ->with(['curriculum', 'subject', 'subjectGroup', 'concentration'])
+            ->when(
+                filled($semesterId),
+                fn($q) => $q->where('semester_id', $semesterId),
+                fn($q) => $q->whereRaw('1 = 0')
+            )
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->whereHas('subject', fn($sq) => $sq->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%"))
+                        ->orWhereHas('curriculum', fn($cq) => $cq->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%"))
+                        ->orWhereHas('subjectGroup', fn($gq) => $gq->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%"))
+                        ->orWhereHas('concentration', fn($jq) => $jq->where('name', 'like', "%{$search}%")->orWhere('alias', 'like', "%{$search}%"));
+                });
+            })
+            ->when($gradeLevel !== null, fn($q) => $q->where('grade_level', $gradeLevel))
+            ->when(filled($concentrationId), function ($q) use ($concentrationId) {
+                if ($concentrationId === 'general') {
+                    $q->whereNull('concentration_id');
+                } else {
+                    $q->where('concentration_id', $concentrationId);
+                }
+            })
+            ->orderBy('curriculum_id')
             ->orderBy('grade_level')
+            ->orderByRaw('CASE WHEN concentration_id IS NULL THEN 0 ELSE 1 END')
             ->orderBy('sort_order')
-            ->paginate($perPage, ['*'], 'cs_page', max(1, $page))
-            ->withPath($path)
-            ->appends($queryAppends);
+            ->paginate($perPage, ['*'], 'cs_page', $page)
+            ->withPath($path ?? route('academics.subjects.index'))
+            ->appends($appends);
     }
 }

@@ -30,7 +30,7 @@
 
     {{-- Global SweetAlert + target of htmx modals (loaded with hx-get into this container) --}}
     <x-ui.sweet-alert />
-    <div id="modal-form-container"></div>
+    <div id="modal-container"></div>
 
     <script>
         // Bridge: a controller answers an htmx request with the header HX-Trigger {"showAlert": {...}}.

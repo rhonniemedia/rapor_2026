@@ -2,6 +2,7 @@
 
 namespace App\Models\Rapor;
 
+use App\Models\CoreSemester;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -15,6 +16,20 @@ class GradeOutcome extends Model
     protected $table = 'rapor_score_achievement_templates';
 
     protected $guarded = ['id'];
+
+    protected function casts(): array
+    {
+        return [
+            'min_range' => 'integer',
+            'max_range' => 'integer',
+            'is_active' => 'boolean',
+        ];
+    }
+
+    public function semester(): BelongsTo
+    {
+        return $this->belongsTo(CoreSemester::class, 'semester_id');
+    }
 
     public function subject(): BelongsTo
     {
@@ -31,6 +46,7 @@ class GradeOutcome extends Model
 
         return $query->where(function (Builder $sub) use ($term) {
             $sub->where('description', 'like', "%{$term}%")
+                ->orWhere('predicate', 'like', "%{$term}%")
                 ->orWhereHas('subject', function (Builder $s) use ($term) {
                     $s->where('name', 'like', "%{$term}%")
                         ->orWhere('code', 'like', "%{$term}%");
@@ -39,6 +55,7 @@ class GradeOutcome extends Model
     }
 
     public static function paginateForTab(
+        ?string $semesterId,
         string $search,
         int $page,
         int $perPage,
@@ -51,6 +68,11 @@ class GradeOutcome extends Model
 
         return static::query()
             ->with('subject')
+            ->when(
+                filled($semesterId),
+                fn(Builder $q) => $q->where('semester_id', $semesterId),
+                fn(Builder $q) => $q->whereRaw('1 = 0')
+            )
             ->search($search)
             ->latest()
             ->paginate($perPage, ['*'], 'grade_page', max(1, $page))

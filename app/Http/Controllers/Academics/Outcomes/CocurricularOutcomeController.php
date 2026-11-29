@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Academics\Outcomes;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Rapor\CocurricularOutcomeRequest;
 use App\Models\Rapor\CocurricularOutcome;
+use App\Services\AcademicPeriod;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 
 class CocurricularOutcomeController extends Controller
 {
@@ -33,14 +35,21 @@ class CocurricularOutcomeController extends Controller
 
     public function store(CocurricularOutcomeRequest $request)
     {
-        CocurricularOutcome::create($request->validated());
+        $data = $request->validated();
+        $data['created_by'] = $request->user()?->id;
+        $data['updated_by'] = $request->user()?->id;
+
+        CocurricularOutcome::create($data);
 
         return $this->tableResponse($request, $this->notify('Capaian kokurikuler berhasil ditambahkan.'));
     }
 
     public function update(CocurricularOutcomeRequest $request, CocurricularOutcome $cocurricularOutcome)
     {
-        $cocurricularOutcome->update($request->validated());
+        $data = Arr::except($request->validated(), ['semester_id']);
+        $data['updated_by'] = $request->user()?->id;
+
+        $cocurricularOutcome->update($data);
 
         return $this->tableResponse($request, $this->notify('Capaian kokurikuler berhasil diperbarui.'));
     }
@@ -69,6 +78,7 @@ class CocurricularOutcomeController extends Controller
     {
         parse_str((string) parse_url((string) $request->header('HX-Current-URL'), PHP_URL_QUERY), $query);
         $filters = self::filters($query);
+        $semesterId = app(AcademicPeriod::class)->currentId();
 
         $extraAppends = array_filter([
             'grade_search' => trim((string) ($query['grade_search'] ?? '')),
@@ -76,6 +86,7 @@ class CocurricularOutcomeController extends Controller
         ]);
 
         $list = CocurricularOutcome::paginateForTab(
+            $semesterId,
             $filters['search'],
             $filters['page'],
             self::PER_PAGE,
@@ -85,6 +96,7 @@ class CocurricularOutcomeController extends Controller
 
         if ($list->isEmpty() && $list->currentPage() > 1) {
             $list = CocurricularOutcome::paginateForTab(
+                $semesterId,
                 $filters['search'],
                 $list->lastPage(),
                 self::PER_PAGE,

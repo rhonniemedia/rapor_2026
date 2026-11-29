@@ -3,47 +3,68 @@
 namespace App\Http\Requests\Rapor;
 
 use App\Models\Rapor\CocurricularOutcome;
+use App\Services\AcademicPeriod;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\ViewErrorBag;
+use Illuminate\Validation\Rule;
 
 class CocurricularOutcomeRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return filled(app(AcademicPeriod::class)->currentId());
     }
 
     protected function prepareForValidation(): void
     {
+        $bound = $this->route('cocurricularOutcome');
+        $existing = $bound instanceof CocurricularOutcome ? $bound : null;
+
+        $subdimension = $this->filled('subdimension')
+            ? trim((string) $this->input('subdimension'))
+            : trim((string) $this->input('name'));
+
         $this->merge([
-            'name' => trim((string) $this->input('name')),
-            'description' => trim((string) $this->input('description')),
+            'semester_id'  => $existing?->semester_id ?? app(AcademicPeriod::class)->currentId(),
+            'subdimension' => $subdimension,
+            'grade_level'  => $this->filled('grade_level') ? trim((string) $this->input('grade_level')) : ($existing?->grade_level ?? null),
+            'predicate'    => $this->filled('predicate') ? trim((string) $this->input('predicate')) : ($existing?->predicate ?? '-'),
+            'description'  => trim((string) $this->input('description')),
+            'is_active'    => $this->has('is_active') ? $this->boolean('is_active') : ($existing?->is_active ?? true),
         ]);
     }
 
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255'],
-            'description' => ['required', 'string', 'max:2000'],
+            'semester_id'  => ['required', 'uuid', Rule::exists('core_semesters', 'id')],
+            'subdimension' => ['required', 'string', 'max:255'],
+            'grade_level'  => ['nullable', 'string', 'max:10'],
+            'predicate'    => ['required', 'string', 'max:255'],
+            'description'  => ['required', 'string', 'max:2000'],
+            'is_active'    => ['boolean'],
         ];
     }
 
     public function attributes(): array
     {
         return [
-            'name' => 'judul/aspek kokurikuler',
-            'description' => 'deskripsi capaian',
+            'semester_id'  => 'semester',
+            'subdimension' => 'judul/aspek kokurikuler',
+            'grade_level'  => 'tingkat kelas',
+            'predicate'    => 'predikat',
+            'description'  => 'deskripsi capaian',
         ];
     }
 
     public function messages(): array
     {
         return [
-            'name.required' => 'Judul/aspek kokurikuler wajib diisi.',
-            'description.required' => 'Deskripsi capaian kokurikuler wajib diisi.',
+            'semester_id.required'  => 'Semester aktif belum ditentukan.',
+            'subdimension.required' => 'Judul/aspek kokurikuler wajib diisi.',
+            'description.required'  => 'Deskripsi capaian kokurikuler wajib diisi.',
         ];
     }
 
@@ -57,7 +78,7 @@ class CocurricularOutcomeRequest extends FormRequest
 
         $bound = $this->route('cocurricularOutcome');
         $item = $bound instanceof CocurricularOutcome ? $bound : new CocurricularOutcome();
-        $item->fill($this->only(['name', 'description']));
+        $item->fill($this->only(['semester_id', 'subdimension', 'grade_level', 'predicate', 'description', 'is_active']));
 
         $errors = (new ViewErrorBag())->put('default', $validator->errors());
 
@@ -65,7 +86,7 @@ class CocurricularOutcomeRequest extends FormRequest
             response()
                 ->view('pages.academics.outcomes.cocurriculars._modal-form', [
                     'cocurricularOutcome' => $item,
-                    'errors' => $errors,
+                    'errors'              => $errors,
                 ])
                 ->withHeaders(['HX-Retarget' => '#modal-container', 'HX-Reswap' => 'innerHTML'])
         );

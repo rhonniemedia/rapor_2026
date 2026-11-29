@@ -122,6 +122,5 @@
     'statusOptions' => $statusOptions ?? [],
     ])
 
-    <div id="modal-container"></div>
 </div>
 @endsection

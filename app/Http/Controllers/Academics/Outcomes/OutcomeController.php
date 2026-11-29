@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers\Academics\Outcomes;
 
-use App\Http\Controllers\Academics\Outcomes\CocurricularOutcomeController;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Rapor\GradeOutcomeRequest;
 use App\Models\Rapor\CocurricularOutcome;
 use App\Models\Rapor\ExtracurricularOutcome;
 use App\Models\Rapor\GradeOutcome;
 use App\Models\Rapor\Subject;
+use App\Services\AcademicPeriod;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 
 class OutcomeController extends Controller
 {
@@ -18,6 +19,7 @@ class OutcomeController extends Controller
 
     public function index(Request $request)
     {
+        $semesterId = app(AcademicPeriod::class)->currentId();
         $gradeFilters = self::gradeFilters($request->query());
         $cocurricularFilters = CocurricularOutcomeController::filters($request->query());
         $extracurricularFilters = ExtracurricularOutcomeController::filters($request->query());
@@ -30,6 +32,7 @@ class OutcomeController extends Controller
 
         return view(self::VIEW . '.index', [
             'gradeOutcomes' => GradeOutcome::paginateForTab(
+                $semesterId,
                 $gradeFilters['search'],
                 $gradeFilters['page'],
                 self::PER_PAGE,
@@ -37,6 +40,7 @@ class OutcomeController extends Controller
                 $baseAppends
             ),
             'cocurricularOutcomes' => CocurricularOutcome::paginateForTab(
+                $semesterId,
                 $cocurricularFilters['search'],
                 $cocurricularFilters['page'],
                 CocurricularOutcomeController::perPage(),
@@ -44,6 +48,7 @@ class OutcomeController extends Controller
                 $baseAppends
             ),
             'extracurricularOutcomes' => ExtracurricularOutcome::paginateForTab(
+                $semesterId,
                 $extracurricularFilters['search'],
                 $extracurricularFilters['page'],
                 ExtracurricularOutcomeController::perPage(),
@@ -81,14 +86,21 @@ class OutcomeController extends Controller
 
     public function storeGrade(GradeOutcomeRequest $request)
     {
-        GradeOutcome::create($request->validated());
+        $data = $request->validated();
+        $data['created_by'] = $request->user()?->id;
+        $data['updated_by'] = $request->user()?->id;
+
+        GradeOutcome::create($data);
 
         return $this->gradeTableResponse($request, $this->notify('Capaian nilai berhasil ditambahkan.'));
     }
 
     public function updateGrade(GradeOutcomeRequest $request, GradeOutcome $gradeOutcome)
     {
-        $gradeOutcome->update($request->validated());
+        $data = Arr::except($request->validated(), ['semester_id']);
+        $data['updated_by'] = $request->user()?->id;
+
+        $gradeOutcome->update($data);
 
         return $this->gradeTableResponse($request, $this->notify('Capaian nilai berhasil diperbarui.'));
     }
@@ -123,6 +135,7 @@ class OutcomeController extends Controller
     {
         parse_str((string) parse_url((string) $request->header('HX-Current-URL'), PHP_URL_QUERY), $query);
         $filters = self::gradeFilters($query);
+        $semesterId = app(AcademicPeriod::class)->currentId();
 
         $extraAppends = array_filter([
             'cocurricular_search' => trim((string) ($query['cocurricular_search'] ?? '')),
@@ -130,6 +143,7 @@ class OutcomeController extends Controller
         ]);
 
         $list = GradeOutcome::paginateForTab(
+            $semesterId,
             $filters['search'],
             $filters['page'],
             self::PER_PAGE,
@@ -139,6 +153,7 @@ class OutcomeController extends Controller
 
         if ($list->isEmpty() && $list->currentPage() > 1) {
             $list = GradeOutcome::paginateForTab(
+                $semesterId,
                 $filters['search'],
                 $list->lastPage(),
                 self::PER_PAGE,

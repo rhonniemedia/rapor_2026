@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Subject extends Model
 {
@@ -13,6 +14,18 @@ class Subject extends Model
 
     public const STATUS_ACTIVE = 'active';
     public const STATUS_ARCHIVED = 'archived';
+
+    /**
+     * Relasi yang menandakan mapel sudah dipakai: nama relasi => class model terkait.
+     * Relasi yang class-nya belum ada otomatis dilewati (lihat usageRelations()).
+     */
+    private const USAGE_RELATIONS = [
+        'curriculumSubjects' => CurriculumSubject::class,
+        'concentrationSubjects' => ConcentrationSubject::class,
+        'classGroupSubjects' => ClassGroupSubject::class,
+        'teachingAssignments' => TeachingAssignment::class,
+        'scores' => Score::class,
+    ];
 
     protected $table = 'rapor_subjects';
 
@@ -87,12 +100,40 @@ class Subject extends Model
         return $this->hasMany(Score::class, 'subject_id');
     }
 
+    /** Nama relasi pemakaian yang class model DAN tabelnya benar-benar ada. */
+    public static function usageRelations(): array
+    {
+        static $cache = null;
+
+        return $cache ??= array_keys(array_filter(
+            self::USAGE_RELATIONS,
+            function (string $class) {
+                if (! class_exists($class)) {
+                    return false;
+                }
+
+                $model = new $class();
+
+                return $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable());
+            }
+        ));
+    }
+
     public function isInUse(): bool
     {
-        return $this->curriculumSubjects()->exists()
-            || $this->concentrationSubjects()->exists()
-            || $this->classGroupSubjects()->exists()
-            || $this->teachingAssignments()->exists()
-            || $this->scores()->exists();
+        foreach (self::usageRelations() as $relation) {
+            $query = $this->{$relation}();
+
+            // Baris soft-deleted tetap ada di database dan tetap memblokir hapus lewat FK.
+            if (in_array(SoftDeletes::class, class_uses_recursive($query->getRelated()), true)) {
+                $query = $query->withTrashed();
+            }
+
+            if ($query->exists()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

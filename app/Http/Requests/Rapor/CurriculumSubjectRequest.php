@@ -2,10 +2,8 @@
 
 namespace App\Http\Requests\Rapor;
 
-use App\Models\Rapor\Curriculum;
+use App\Http\Controllers\Academics\Subjects\CurriculumSubjectController;
 use App\Models\Rapor\CurriculumSubject;
-use App\Models\Rapor\Subject;
-use App\Models\Rapor\SubjectGroup;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -21,54 +19,60 @@ class CurriculumSubjectRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $groupId = trim((string) $this->input('subject_group_id'));
-        $sortOrder = $this->input('sort_order');
+        $ids = collect((array) $this->input('concentration_ids', []))
+            ->filter(fn($v) => filled($v))
+            ->unique()
+            ->values()
+            ->all();
 
         $this->merge([
-            'curriculum_id' => trim((string) $this->input('curriculum_id')),
-            'subject_id' => trim((string) $this->input('subject_id')),
-            'subject_group_id' => $groupId !== '' ? $groupId : null,
-            'grade_level' => is_numeric($this->input('grade_level')) ? (int) $this->input('grade_level') : null,
-            'sort_order' => ($sortOrder !== null && $sortOrder !== '' && is_numeric($sortOrder)) ? (int) $sortOrder : 0,
+            'subject_group_id'  => $this->filled('subject_group_id') ? $this->input('subject_group_id') : null,
+            'concentration_id'  => $this->filled('concentration_id') ? $this->input('concentration_id') : null,
+            'concentration_ids' => $ids,
+            'sort_order'        => $this->filled('sort_order') ? (int) $this->input('sort_order') : 1,
         ]);
     }
 
     public function rules(): array
     {
-        $bound = $this->route('curriculumSubject');
-        $ignoreId = $bound instanceof CurriculumSubject ? $bound->id : null;
+        $record = $this->route('curriculumSubject');
+        $isEdit = $record !== null;
+        $ignoreId = $record instanceof CurriculumSubject ? $record->id : $record;
 
         $curriculumId = $this->input('curriculum_id');
-        $gradeLevel = $this->input('grade_level');
+        $gradeLevel   = $this->input('grade_level');
 
-        $uniqueCombo = Rule::unique('rapor_curriculum_subjects', 'subject_id')
-            ->where(function ($query) use ($curriculumId, $gradeLevel) {
-                $query->where('curriculum_id', $curriculumId)
-                    ->where('grade_level', $gradeLevel);
-            })
-            ->ignore($ignoreId);
-
-        return [
+        $rules = [
             'curriculum_id' => [
                 'required',
-                'string',
-                Rule::exists('rapor_curricula', 'id')->where('status', Curriculum::STATUS_ACTIVE),
+                'uuid',
+                Rule::exists('rapor_curricula', 'id'),
             ],
             'subject_id' => [
                 'required',
-                'string',
-                Rule::exists('rapor_subjects', 'id')->where('status', Subject::STATUS_ACTIVE),
-                $uniqueCombo,
+                'uuid',
+                Rule::exists('rapor_subjects', 'id'),
             ],
             'subject_group_id' => [
                 'nullable',
-                'string',
+                'uuid',
                 Rule::exists('rapor_subject_groups', 'id'),
             ],
             'grade_level' => [
                 'required',
                 'integer',
-                Rule::in(CurriculumSubject::gradeLevels()),
+                Rule::in([
+                    CurriculumSubject::GRADE_10,
+                    CurriculumSubject::GRADE_11,
+                    CurriculumSubject::GRADE_12,
+                ]),
+            ],
+            'type' => [
+                'required',
+                Rule::in([
+                    CurriculumSubject::TYPE_REQUIRED,
+                    CurriculumSubject::TYPE_ELECTIVE,
+                ]),
             ],
             'sort_order' => [
                 'required',
@@ -77,35 +81,78 @@ class CurriculumSubjectRequest extends FormRequest
                 'max:9999',
             ],
         ];
-    }
 
-    public function attributes(): array
-    {
-        return [
-            'curriculum_id' => 'kurikulum',
-            'subject_id' => 'mata pelajaran',
-            'subject_group_id' => 'kelompok mata pelajaran',
-            'grade_level' => 'tingkat kelas',
-            'sort_order' => 'urutan',
-        ];
+        if ($isEdit) {
+            $concentrationId = $this->input('concentration_id');
+
+            $rules['concentration_id'] = [
+                'nullable',
+                'uuid',
+                Rule::exists('core_concentrations', 'id'),
+            ];
+
+            $rules['subject_id'][] = Rule::unique('rapor_curriculum_subjects', 'subject_id')
+                ->where(function ($query) use ($curriculumId, $gradeLevel, $concentrationId) {
+                    $query->where('curriculum_id', $curriculumId)
+                        ->where('grade_level', $gradeLevel);
+
+                    if (blank($concentrationId)) {
+                        $query->whereNull('concentration_id');
+                    } else {
+                        $query->where('concentration_id', $concentrationId);
+                    }
+                })
+                ->ignore($ignoreId);
+        } else {
+            $concentrationIds = $this->input('concentration_ids', []);
+
+            $rules['concentration_ids']   = ['nullable', 'array'];
+            $rules['concentration_ids.*'] = ['uuid', Rule::exists('core_concentrations', 'id')];
+
+            if (empty($concentrationIds)) {
+                // Jika tidak ada jurusan dipilih => berlaku umum (concentration_id = null)
+                $rules['subject_id'][] = Rule::unique('rapor_curriculum_subjects', 'subject_id')
+                    ->where(fn($q) => $q->where('curriculum_id', $curriculumId)
+                        ->where('grade_level', $gradeLevel)
+                        ->whereNull('concentration_id'));
+            } else {
+                // Jika satu atau beberapa jurusan dipilih => pastikan belum ada yang terdaftar
+                $rules['concentration_ids.*'][] = Rule::unique('rapor_curriculum_subjects', 'concentration_id')
+                    ->where(fn($q) => $q->where('curriculum_id', $curriculumId)
+                        ->where('grade_level', $gradeLevel)
+                        ->where('subject_id', $this->input('subject_id')));
+            }
+        }
+
+        return $rules;
     }
 
     public function messages(): array
     {
         return [
-            'curriculum_id.required' => 'Kurikulum wajib dipilih.',
-            'curriculum_id.exists' => 'Kurikulum tidak valid atau sudah nonaktif.',
-            'subject_id.required' => 'Mata pelajaran wajib dipilih.',
-            'subject_id.exists' => 'Mata pelajaran tidak valid atau sudah nonaktif.',
-            'subject_id.unique' => 'Mata pelajaran ini sudah terdaftar pada kurikulum dan tingkat tersebut.',
-            'subject_group_id.exists' => 'Kelompok mata pelajaran tidak valid.',
-            'grade_level.required' => 'Tingkat kelas wajib dipilih.',
-            'grade_level.in' => 'Tingkat kelas harus 10, 11, atau 12.',
-            'sort_order.required' => 'Urutan wajib diisi.',
-            'sort_order.min' => 'Urutan minimal 0.',
+            'curriculum_id.required'     => 'Kurikulum wajib dipilih.',
+            'curriculum_id.exists'       => 'Kurikulum yang dipilih tidak valid.',
+            'subject_id.required'        => 'Mata pelajaran wajib dipilih.',
+            'subject_id.exists'          => 'Mata pelajaran yang dipilih tidak valid.',
+            'subject_id.unique'          => 'Kombinasi kurikulum, mata pelajaran, tingkat, dan jurusan tersebut sudah terdaftar.',
+            'subject_group_id.exists'    => 'Kelompok mata pelajaran tidak valid.',
+            'concentration_id.exists'    => 'Jurusan / konsentrasi keahlian tidak valid.',
+            'concentration_ids.*.exists' => 'Salah satu jurusan yang dipilih tidak valid.',
+            'concentration_ids.*.unique' => 'Salah satu jurusan yang dipilih sudah terdaftar untuk mapel, kurikulum, dan tingkat ini.',
+            'grade_level.required'       => 'Tingkat kelas wajib dipilih.',
+            'grade_level.in'             => 'Tingkat kelas harus 10, 11, atau 12.',
+            'type.required'              => 'Status wajib/pilihan harus dipilih.',
+            'type.in'                    => 'Status harus Wajib atau Pilihan.',
+            'sort_order.required'        => 'Urutan wajib diisi.',
+            'sort_order.integer'         => 'Urutan harus berupa angka.',
+            'sort_order.min'             => 'Urutan minimal 0.',
         ];
     }
 
+    /**
+     * Untuk request HTMX: render ulang modal form lengkap dengan pesan error
+     * (HTMX tidak menukar konten pada respons 4xx), lalu arahkan ke #modal-container.
+     */
     protected function failedValidation(Validator $validator): void
     {
         if (! $this->header('HX-Request')) {
@@ -116,11 +163,13 @@ class CurriculumSubjectRequest extends FormRequest
 
         $bound = $this->route('curriculumSubject');
         $item = $bound instanceof CurriculumSubject ? $bound : new CurriculumSubject();
-        $item->fill($this->only([
+        $item->forceFill($this->only([
             'curriculum_id',
             'subject_id',
             'subject_group_id',
+            'concentration_id',
             'grade_level',
+            'type',
             'sort_order',
         ]));
 
@@ -128,59 +177,12 @@ class CurriculumSubjectRequest extends FormRequest
 
         throw new HttpResponseException(
             response()
-                ->view('pages.academics.subjects.curriculum._modal-form', [
+                ->view('pages.academics.subjects.curriculum._modal-form', array_merge([
                     'curriculumSubject' => $item,
-                    'curriculumOptions' => $this->activeCurriculumOptions(),
-                    'subjectOptions' => $this->activeSubjectOptions(),
-                    'groupOptions' => $this->groupOptions(),
-                    'gradeOptions' => CurriculumSubject::gradeOptions(),
+                    'selectedConcentrationIds' => (array) $this->input('concentration_ids', []),
                     'errors' => $errors,
-                ])
+                ], CurriculumSubjectController::formOptions()))
                 ->withHeaders(['HX-Retarget' => '#modal-container', 'HX-Reswap' => 'innerHTML'])
         );
-    }
-
-    public function activeCurriculumOptions(): array
-    {
-        return Curriculum::query()
-            ->where('status', Curriculum::STATUS_ACTIVE)
-            ->orderBy('name')
-            ->get(['id', 'name', 'code'])
-            ->map(fn($c) => [
-                'value' => (string) $c->id,
-                'label' => "{$c->name} ({$c->code})",
-            ])
-            ->values()
-            ->all();
-    }
-
-    public function activeSubjectOptions(): array
-    {
-        return Subject::query()
-            ->where('status', Subject::STATUS_ACTIVE)
-            ->orderBy('name')
-            ->get(['id', 'name', 'code', 'is_religion_subject', 'religion'])
-            ->map(function ($s) {
-                $suffix = ($s->is_religion_subject && $s->religion) ? " - {$s->religion}" : '';
-                return [
-                    'value' => (string) $s->id,
-                    'label' => "{$s->name} ({$s->code}{$suffix})",
-                ];
-            })
-            ->values()
-            ->all();
-    }
-
-    public function groupOptions(): array
-    {
-        return SubjectGroup::query()
-            ->orderBy('name')
-            ->get(['id', 'name', 'code'])
-            ->map(fn($g) => [
-                'value' => (string) $g->id,
-                'label' => "{$g->name} ({$g->code})",
-            ])
-            ->values()
-            ->all();
     }
 }

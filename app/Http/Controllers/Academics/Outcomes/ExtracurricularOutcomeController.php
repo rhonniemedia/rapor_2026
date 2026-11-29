@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Rapor\ExtracurricularOutcomeRequest;
 use App\Models\Rapor\Extracurricular;
 use App\Models\Rapor\ExtracurricularOutcome;
+use App\Services\AcademicPeriod;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 
 class ExtracurricularOutcomeController extends Controller
 {
@@ -38,14 +40,21 @@ class ExtracurricularOutcomeController extends Controller
 
     public function store(ExtracurricularOutcomeRequest $request)
     {
-        ExtracurricularOutcome::create($request->validated());
+        $data = $request->validated();
+        $data['created_by'] = $request->user()?->id;
+        $data['updated_by'] = $request->user()?->id;
+
+        ExtracurricularOutcome::create($data);
 
         return $this->tableResponse($request, $this->notify('Capaian ekstrakurikuler berhasil ditambahkan.'));
     }
 
     public function update(ExtracurricularOutcomeRequest $request, ExtracurricularOutcome $extracurricularOutcome)
     {
-        $extracurricularOutcome->update($request->validated());
+        $data = Arr::except($request->validated(), ['semester_id']);
+        $data['updated_by'] = $request->user()?->id;
+
+        $extracurricularOutcome->update($data);
 
         return $this->tableResponse($request, $this->notify('Capaian ekstrakurikuler berhasil diperbarui.'));
     }
@@ -85,6 +94,7 @@ class ExtracurricularOutcomeController extends Controller
     {
         parse_str((string) parse_url((string) $request->header('HX-Current-URL'), PHP_URL_QUERY), $query);
         $filters = self::filters($query);
+        $semesterId = app(AcademicPeriod::class)->currentId();
 
         $extraAppends = array_filter([
             'grade_search' => trim((string) ($query['grade_search'] ?? '')),
@@ -92,6 +102,7 @@ class ExtracurricularOutcomeController extends Controller
         ]);
 
         $list = ExtracurricularOutcome::paginateForTab(
+            $semesterId,
             $filters['search'],
             $filters['page'],
             self::PER_PAGE,
@@ -101,6 +112,7 @@ class ExtracurricularOutcomeController extends Controller
 
         if ($list->isEmpty() && $list->currentPage() > 1) {
             $list = ExtracurricularOutcome::paginateForTab(
+                $semesterId,
                 $filters['search'],
                 $list->lastPage(),
                 self::PER_PAGE,
