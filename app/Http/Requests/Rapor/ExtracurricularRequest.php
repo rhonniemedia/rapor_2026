@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Rapor;
 
-use App\Http\Controllers\Academics\Extracurriculars\ExtracurricularController;
 use App\Models\Rapor\Extracurricular;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -20,12 +19,10 @@ class ExtracurricularRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $description = trim((string) $this->input('description'));
-        $staffId = trim((string) $this->input('staff_id'));
 
         $this->merge([
-            'name' => trim((string) $this->input('name')),
+            'name'        => trim((string) $this->input('name')),
             'description' => $description !== '' ? $description : null,
-            'staff_id' => $staffId !== '' ? $staffId : null,
         ]);
     }
 
@@ -35,31 +32,28 @@ class ExtracurricularRequest extends FormRequest
         $ignoreId = $bound instanceof Extracurricular ? $bound->id : null;
 
         return [
-            'name' => ['required', 'string', 'max:255', Rule::unique('rapor_extracurriculars', 'name')->ignore($ignoreId)],
+            'name'        => ['required', 'string', 'max:255', Rule::unique('rapor_extracurriculars', 'name')->ignore($ignoreId)],
             'description' => ['nullable', 'string', 'max:1000'],
-            'staff_id' => ['nullable', 'string', Rule::exists('staff_data', 'id')],
-            'status' => ['required', Rule::in([Extracurricular::STATUS_ACTIVE, Extracurricular::STATUS_ARCHIVED])],
+            'status'      => ['required', Rule::in([Extracurricular::STATUS_ACTIVE, Extracurricular::STATUS_ARCHIVED])],
         ];
     }
 
     public function attributes(): array
     {
         return [
-            'name' => 'nama ekstrakurikuler',
+            'name'        => 'nama ekstrakurikuler',
             'description' => 'deskripsi',
-            'staff_id' => 'pembina',
-            'status' => 'status',
+            'status'      => 'status',
         ];
     }
 
     public function messages(): array
     {
         return [
-            'name.required' => 'Nama ekstrakurikuler wajib diisi.',
-            'name.unique' => 'Nama ekstrakurikuler sudah digunakan.',
-            'staff_id.exists' => 'Pembina tidak ditemukan pada data pegawai.',
+            'name.required'   => 'Nama ekstrakurikuler wajib diisi.',
+            'name.unique'     => 'Nama ekstrakurikuler sudah digunakan.',
             'status.required' => 'Status wajib dipilih.',
-            'status.in' => 'Status tidak valid.',
+            'status.in'       => 'Status tidak valid.',
         ];
     }
 
@@ -81,10 +75,8 @@ class ExtracurricularRequest extends FormRequest
             response()
                 ->view('pages.academics.extracurriculars.partials._modal-form', [
                     'extracurricular' => $item,
-                    'selectedStaffId' => $this->input('staff_id'),
-                    'staffOptions' => ExtracurricularController::staffOptions(),
-                    'statusOptions' => Extracurricular::statusOptions(),
-                    'errors' => $errors,
+                    'statusOptions'   => Extracurricular::statusOptions(),
+                    'errors'          => $errors,
                 ])
                 ->withHeaders(['HX-Retarget' => '#modal-container', 'HX-Reswap' => 'innerHTML'])
         );

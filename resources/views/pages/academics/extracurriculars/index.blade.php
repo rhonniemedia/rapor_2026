@@ -2,7 +2,7 @@
 
 @section('title', 'Ekstrakurikuler')
 @section('page_title', 'Ekstrakurikuler')
-@section('page_subtitle', 'Kelola kegiatan ekstrakurikuler dan pembina rapor')
+@section('page_subtitle', 'Kelola master kegiatan ekstrakurikuler rapor')
 
 @section('content')
 <div class="px-4 py-6 sm:px-6 md:p-8"
@@ -25,7 +25,7 @@
         <div class="min-w-0 max-w-2xl">
             <h1 class="text-2xl md:text-3xl font-bold text-foreground tracking-tight mb-1">Ekstrakurikuler</h1>
             <p class="text-xs sm:text-sm text-secondary leading-relaxed">
-                Kelola kegiatan ekstrakurikuler, deskripsi, serta pembina pada semester aktif.
+                Kelola daftar master kegiatan ekstrakurikuler yang berlaku di seluruh tahun ajaran.
             </p>
         </div>
 
@@ -59,7 +59,7 @@
                 <div class="min-w-0">
                     <h2 class="text-base sm:text-lg font-bold text-foreground leading-snug">Daftar Ekstrakurikuler</h2>
                     <p class="text-xs sm:text-sm text-secondary mt-0.5 leading-relaxed">
-                        Cari berdasarkan nama, pembina, atau deskripsi, atau filter berdasarkan status.
+                        Cari berdasarkan nama atau deskripsi kegiatan, atau filter berdasarkan status.
                     </p>
                 </div>
             </div>
@@ -75,7 +75,7 @@
                         type="text"
                         name="search"
                         x-model="searchQuery"
-                        placeholder="Cari ekstrakurikuler atau pembina..."
+                        placeholder="Cari nama atau deskripsi..."
                         autocomplete="off"
                         hx-get="{{ route('academics.extracurriculars.index') }}"
                         hx-trigger="keyup changed delay:400ms, search"

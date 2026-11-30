@@ -10,7 +10,7 @@ use App\Models\Rapor\GradeOutcome;
 use App\Models\Rapor\Subject;
 use App\Services\AcademicPeriod;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 
 class OutcomeController extends Controller
 {
@@ -25,13 +25,13 @@ class OutcomeController extends Controller
         $extracurricularFilters = ExtracurricularOutcomeController::filters($request->query());
 
         $baseAppends = array_filter([
-            'grade_search' => $gradeFilters['search'],
-            'cocurricular_search' => $cocurricularFilters['search'],
+            'grade_search'           => $gradeFilters['search'],
+            'cocurricular_search'    => $cocurricularFilters['search'],
             'extracurricular_search' => $extracurricularFilters['search'],
         ], fn($v) => $v !== null && $v !== '');
 
         return view(self::VIEW . '.index', [
-            'gradeOutcomes' => GradeOutcome::paginateForTab(
+            'gradeOutcomes' => GradeOutcome::paginateGroupedForTab(
                 $semesterId,
                 $gradeFilters['search'],
                 $gradeFilters['page'],
@@ -39,7 +39,7 @@ class OutcomeController extends Controller
                 route('academics.outcomes.index'),
                 $baseAppends
             ),
-            'cocurricularOutcomes' => CocurricularOutcome::paginateForTab(
+            'cocurricularOutcomes' => CocurricularOutcome::paginateGroupedForTab(
                 $semesterId,
                 $cocurricularFilters['search'],
                 $cocurricularFilters['page'],
@@ -47,7 +47,7 @@ class OutcomeController extends Controller
                 route('academics.outcomes.index'),
                 $baseAppends
             ),
-            'extracurricularOutcomes' => ExtracurricularOutcome::paginateForTab(
+            'extracurricularOutcomes' => ExtracurricularOutcome::paginateGroupedForTab(
                 $semesterId,
                 $extracurricularFilters['search'],
                 $extracurricularFilters['page'],
@@ -55,8 +55,8 @@ class OutcomeController extends Controller
                 route('academics.outcomes.index'),
                 $baseAppends
             ),
-            'gradeSearch' => $gradeFilters['search'],
-            'cocurricularSearch' => $cocurricularFilters['search'],
+            'gradeSearch'           => $gradeFilters['search'],
+            'cocurricularSearch'    => $cocurricularFilters['search'],
             'extracurricularSearch' => $extracurricularFilters['search'],
         ]);
     }
@@ -64,16 +64,43 @@ class OutcomeController extends Controller
     public function createGrade()
     {
         return view(self::VIEW . '.grades._modal-form', [
-            'gradeOutcome' => new GradeOutcome(),
-            'subjectOptions' => self::activeSubjectOptions(),
+            'gradeOutcome'     => new GradeOutcome(),
+            'subjectOptions'   => self::activeSubjectOptions(),
+            'gradeLevels'      => GradeOutcome::GRADE_LEVELS,
+            'templatesPayload' => GradeOutcome::defaultTemplatesPayload(),
         ]);
     }
 
     public function editGrade(GradeOutcome $gradeOutcome)
     {
+        $siblings = GradeOutcome::query()
+            ->where('semester_id', $gradeOutcome->semester_id)
+            ->where('subject_id', $gradeOutcome->subject_id)
+            ->when(
+                $gradeOutcome->grade_level === null,
+                fn($q) => $q->whereNull('grade_level'),
+                fn($q) => $q->where('grade_level', $gradeOutcome->grade_level)
+            )
+            ->get()
+            ->keyBy('predicate');
+
+        $payload = GradeOutcome::defaultTemplatesPayload();
+        foreach (GradeOutcome::PREDICATES as $p) {
+            if ($siblings->has($p)) {
+                $row = $siblings->get($p);
+                $payload[$p] = [
+                    'min_range'   => $row->min_range,
+                    'max_range'   => $row->max_range,
+                    'description' => $row->description,
+                ];
+            }
+        }
+
         return view(self::VIEW . '.grades._modal-form', [
-            'gradeOutcome' => $gradeOutcome,
-            'subjectOptions' => self::activeSubjectOptions(),
+            'gradeOutcome'     => $gradeOutcome,
+            'subjectOptions'   => self::activeSubjectOptions($gradeOutcome->subject_id),
+            'gradeLevels'      => GradeOutcome::GRADE_LEVELS,
+            'templatesPayload' => $payload,
         ]);
     }
 
@@ -86,44 +113,91 @@ class OutcomeController extends Controller
 
     public function storeGrade(GradeOutcomeRequest $request)
     {
-        $data = $request->validated();
-        $data['created_by'] = $request->user()?->id;
-        $data['updated_by'] = $request->user()?->id;
+        $validated = $request->validated();
+        $userId = $request->user()?->id;
 
-        GradeOutcome::create($data);
+        DB::transaction(function () use ($validated, $userId) {
+            foreach (GradeOutcome::PREDICATES as $predicate) {
+                $tpl = $validated['templates'][$predicate];
 
-        return $this->gradeTableResponse($request, $this->notify('Capaian nilai berhasil ditambahkan.'));
+                GradeOutcome::create([
+                    'semester_id' => $validated['semester_id'],
+                    'subject_id'  => $validated['subject_id'],
+                    'grade_level' => $validated['grade_level'],
+                    'predicate'   => $predicate,
+                    'min_range'   => $tpl['min_range'],
+                    'max_range'   => $tpl['max_range'],
+                    'description' => $tpl['description'],
+                    'is_active'   => true,
+                    'created_by'  => $userId,
+                    'updated_by'  => $userId,
+                ]);
+            }
+        });
+
+        return $this->gradeTableResponse($request, $this->notify('Template capaian nilai berhasil ditambahkan.'));
     }
 
     public function updateGrade(GradeOutcomeRequest $request, GradeOutcome $gradeOutcome)
     {
-        $data = Arr::except($request->validated(), ['semester_id']);
-        $data['updated_by'] = $request->user()?->id;
+        $validated = $request->validated();
+        $userId = $request->user()?->id;
 
-        $gradeOutcome->update($data);
+        DB::transaction(function () use ($validated, $gradeOutcome, $userId) {
+            foreach (GradeOutcome::PREDICATES as $predicate) {
+                $tpl = $validated['templates'][$predicate];
 
-        return $this->gradeTableResponse($request, $this->notify('Capaian nilai berhasil diperbarui.'));
+                GradeOutcome::updateOrCreate(
+                    [
+                        'semester_id' => $gradeOutcome->semester_id,
+                        'subject_id'  => $gradeOutcome->subject_id,
+                        'grade_level' => $gradeOutcome->grade_level,
+                        'predicate'   => $predicate,
+                    ],
+                    [
+                        'min_range'   => $tpl['min_range'],
+                        'max_range'   => $tpl['max_range'],
+                        'description' => $tpl['description'],
+                        'is_active'   => true,
+                        'updated_by'  => $userId,
+                    ]
+                );
+            }
+        });
+
+        return $this->gradeTableResponse($request, $this->notify('Template capaian nilai berhasil diperbarui.'));
     }
 
     public function destroyGrade(Request $request, GradeOutcome $gradeOutcome)
     {
-        $gradeOutcome->delete();
+        GradeOutcome::query()
+            ->where('semester_id', $gradeOutcome->semester_id)
+            ->where('subject_id', $gradeOutcome->subject_id)
+            ->when(
+                $gradeOutcome->grade_level === null,
+                fn($q) => $q->whereNull('grade_level'),
+                fn($q) => $q->where('grade_level', $gradeOutcome->grade_level)
+            )
+            ->delete();
 
-        return $this->gradeTableResponse($request, $this->notify('Capaian nilai berhasil dihapus.'));
+        return $this->gradeTableResponse($request, $this->notify('Template capaian nilai berhasil dihapus.'));
     }
 
     public static function gradeFilters(array $query): array
     {
         return [
             'search' => trim((string) ($query['grade_search'] ?? '')),
-            'page' => max(1, (int) ($query['grade_page'] ?? 1)),
+            'page'   => max(1, (int) ($query['grade_page'] ?? 1)),
         ];
     }
 
-    private static function activeSubjectOptions(): array
+    private static function activeSubjectOptions(?string $includeSubjectId = null): array
     {
         return Subject::query()
-            ->where('status', Subject::STATUS_ACTIVE)
+            ->where(function ($q) use ($includeSubjectId) {
+                $q->where('status', Subject::STATUS_ACTIVE)
+                    ->when(filled($includeSubjectId), fn($sub) => $sub->orWhere('id', $includeSubjectId));
+            })
             ->orderBy('name')
             ->get(['id', 'name', 'code'])
             ->map(fn($s) => ['value' => (string) $s->id, 'label' => "{$s->name} ({$s->code})"])
@@ -138,11 +212,11 @@ class OutcomeController extends Controller
         $semesterId = app(AcademicPeriod::class)->currentId();
 
         $extraAppends = array_filter([
-            'cocurricular_search' => trim((string) ($query['cocurricular_search'] ?? '')),
+            'cocurricular_search'    => trim((string) ($query['cocurricular_search'] ?? '')),
             'extracurricular_search' => trim((string) ($query['extracurricular_search'] ?? '')),
         ]);
 
-        $list = GradeOutcome::paginateForTab(
+        $list = GradeOutcome::paginateGroupedForTab(
             $semesterId,
             $filters['search'],
             $filters['page'],
@@ -152,7 +226,7 @@ class OutcomeController extends Controller
         );
 
         if ($list->isEmpty() && $list->currentPage() > 1) {
-            $list = GradeOutcome::paginateForTab(
+            $list = GradeOutcome::paginateGroupedForTab(
                 $semesterId,
                 $filters['search'],
                 $list->lastPage(),
@@ -165,7 +239,7 @@ class OutcomeController extends Controller
         return response()
             ->view(self::VIEW . '.grades._table', [
                 'gradeOutcomes' => $list,
-                'listUrl' => $list->url($list->currentPage()),
+                'listUrl'       => $list->url($list->currentPage()),
             ])
             ->withHeaders($headers);
     }
@@ -174,8 +248,8 @@ class OutcomeController extends Controller
     {
         $events = [
             'showAlert' => [
-                'type' => $type,
-                'title' => $type === 'success' ? 'Berhasil' : 'Gagal',
+                'type'    => $type,
+                'title'   => $type === 'success' ? 'Berhasil' : 'Gagal',
                 'message' => $message,
             ],
         ];

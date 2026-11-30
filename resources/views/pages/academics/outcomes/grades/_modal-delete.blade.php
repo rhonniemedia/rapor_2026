@@ -8,9 +8,16 @@
                 <i data-lucide="trash-2" class="size-7"></i>
             </div>
 
-            <h3 class="mt-4 font-bold text-foreground text-lg">Hapus Capaian Nilai?</h3>
-            <p class="mt-1 text-sm font-semibold text-foreground">{{ $gradeOutcome->subject?->name ?? '-' }}</p>
-            <p class="mt-2 text-xs text-secondary line-clamp-2">{{ $gradeOutcome->description }}</p>
+            <h3 class="mt-4 font-bold text-foreground text-lg">Hapus Template Nilai?</h3>
+            <p class="mt-1 text-sm font-semibold text-foreground">
+                {{ $gradeOutcome->subject?->name ?? '-' }}
+                @if ($gradeOutcome->grade_level)
+                <span class="text-secondary">&bull; Kelas {{ $gradeOutcome->grade_level }}</span>
+                @endif
+            </p>
+            <p class="mt-2 text-xs text-secondary">
+                Seluruh deskripsi capaian untuk Predikat <b>A, B, C, dan D</b> pada pasangan mata pelajaran dan tingkat ini akan dihapus.
+            </p>
             <p class="mt-3 text-sm text-secondary leading-relaxed">Tindakan ini tidak dapat dibatalkan.</p>
         </div>
 

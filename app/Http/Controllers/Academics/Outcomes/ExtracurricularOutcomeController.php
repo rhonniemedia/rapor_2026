@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Academics\Outcomes;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Rapor\ExtracurricularOutcomeRequest;
+use App\Models\Data;
 use App\Models\Rapor\Extracurricular;
 use App\Models\Rapor\ExtracurricularOutcome;
+use App\Models\Rapor\ExtracurricularSupervisor;
 use App\Services\AcademicPeriod;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class ExtracurricularOutcomeController extends Controller
 {
@@ -20,14 +23,40 @@ class ExtracurricularOutcomeController extends Controller
         return view(self::VIEW . '.extracurriculars._modal-form', [
             'extracurricularOutcome' => new ExtracurricularOutcome(),
             'extracurricularOptions' => self::activeExtracurricularOptions(),
+            'staffOptions'           => self::staffOptions(),
+            'selectedStaffId'        => null,
+            'templatesPayload'       => ExtracurricularOutcome::defaultTemplatesPayload(),
         ]);
     }
 
     public function edit(ExtracurricularOutcome $extracurricularOutcome)
     {
+        $siblings = ExtracurricularOutcome::query()
+            ->where('semester_id', $extracurricularOutcome->semester_id)
+            ->where('extracurricular_id', $extracurricularOutcome->extracurricular_id)
+            ->get()
+            ->keyBy('predicate');
+
+        $payload = ExtracurricularOutcome::defaultTemplatesPayload();
+        foreach (ExtracurricularOutcome::PREDICATES as $p) {
+            if ($siblings->has($p)) {
+                $payload[$p] = [
+                    'description' => $siblings->get($p)->description,
+                ];
+            }
+        }
+
+        $supervisor = ExtracurricularSupervisor::query()
+            ->where('semester_id', $extracurricularOutcome->semester_id)
+            ->where('extracurricular_id', $extracurricularOutcome->extracurricular_id)
+            ->first();
+
         return view(self::VIEW . '.extracurriculars._modal-form', [
             'extracurricularOutcome' => $extracurricularOutcome,
             'extracurricularOptions' => self::activeExtracurricularOptions(),
+            'staffOptions'           => self::staffOptions(),
+            'selectedStaffId'        => $supervisor?->staff_id,
+            'templatesPayload'       => $payload,
         ]);
     }
 
@@ -40,37 +69,91 @@ class ExtracurricularOutcomeController extends Controller
 
     public function store(ExtracurricularOutcomeRequest $request)
     {
-        $data = $request->validated();
-        $data['created_by'] = $request->user()?->id;
-        $data['updated_by'] = $request->user()?->id;
+        $validated = $request->validated();
+        $userId = $request->user()?->id;
 
-        ExtracurricularOutcome::create($data);
+        DB::transaction(function () use ($validated, $userId) {
+            foreach (ExtracurricularOutcome::PREDICATES as $predicate) {
+                $tpl = $validated['templates'][$predicate];
 
-        return $this->tableResponse($request, $this->notify('Capaian ekstrakurikuler berhasil ditambahkan.'));
+                ExtracurricularOutcome::create([
+                    'semester_id'        => $validated['semester_id'],
+                    'extracurricular_id' => $validated['extracurricular_id'],
+                    'predicate'          => $predicate,
+                    'description'        => $tpl['description'],
+                    'use_placeholder'    => false,
+                    'is_active'          => true,
+                    'created_by'         => $userId,
+                    'updated_by'         => $userId,
+                ]);
+            }
+
+            $this->syncSupervisor(
+                $validated['extracurricular_id'],
+                $validated['semester_id'],
+                $validated['staff_id'] ?? null
+            );
+        });
+
+        return $this->tableResponse($request, $this->notify('Template capaian & pembina ekstrakurikuler berhasil ditambahkan.'));
     }
 
     public function update(ExtracurricularOutcomeRequest $request, ExtracurricularOutcome $extracurricularOutcome)
     {
-        $data = Arr::except($request->validated(), ['semester_id']);
-        $data['updated_by'] = $request->user()?->id;
+        $validated = $request->validated();
+        $userId = $request->user()?->id;
 
-        $extracurricularOutcome->update($data);
+        DB::transaction(function () use ($validated, $extracurricularOutcome, $userId) {
+            foreach (ExtracurricularOutcome::PREDICATES as $predicate) {
+                $tpl = $validated['templates'][$predicate];
 
-        return $this->tableResponse($request, $this->notify('Capaian ekstrakurikuler berhasil diperbarui.'));
+                ExtracurricularOutcome::updateOrCreate(
+                    [
+                        'semester_id'        => $extracurricularOutcome->semester_id,
+                        'extracurricular_id' => $extracurricularOutcome->extracurricular_id,
+                        'predicate'          => $predicate,
+                    ],
+                    [
+                        'description'     => $tpl['description'],
+                        'use_placeholder' => false,
+                        'is_active'       => true,
+                        'updated_by'      => $userId,
+                    ]
+                );
+            }
+
+            $this->syncSupervisor(
+                $extracurricularOutcome->extracurricular_id,
+                $extracurricularOutcome->semester_id,
+                $validated['staff_id'] ?? null
+            );
+        });
+
+        return $this->tableResponse($request, $this->notify('Template capaian & pembina ekstrakurikuler berhasil diperbarui.'));
     }
 
     public function destroy(Request $request, ExtracurricularOutcome $extracurricularOutcome)
     {
-        $extracurricularOutcome->delete();
+        DB::transaction(function () use ($extracurricularOutcome) {
+            ExtracurricularOutcome::query()
+                ->where('semester_id', $extracurricularOutcome->semester_id)
+                ->where('extracurricular_id', $extracurricularOutcome->extracurricular_id)
+                ->delete();
 
-        return $this->tableResponse($request, $this->notify('Capaian ekstrakurikuler berhasil dihapus.'));
+            ExtracurricularSupervisor::query()
+                ->where('semester_id', $extracurricularOutcome->semester_id)
+                ->where('extracurricular_id', $extracurricularOutcome->extracurricular_id)
+                ->delete();
+        });
+
+        return $this->tableResponse($request, $this->notify('Template capaian & pembina ekstrakurikuler berhasil dihapus.'));
     }
 
     public static function filters(array $query): array
     {
         return [
             'search' => trim((string) ($query['extracurricular_search'] ?? '')),
-            'page' => max(1, (int) ($query['extracurricular_page'] ?? 1)),
+            'page'   => max(1, (int) ($query['extracurricular_page'] ?? 1)),
         ];
     }
 
@@ -79,7 +162,7 @@ class ExtracurricularOutcomeController extends Controller
         return self::PER_PAGE;
     }
 
-    private static function activeExtracurricularOptions(): array
+    public static function activeExtracurricularOptions(): array
     {
         return Extracurricular::query()
             ->where('status', Extracurricular::STATUS_ACTIVE)
@@ -90,6 +173,45 @@ class ExtracurricularOutcomeController extends Controller
             ->all();
     }
 
+    public static function staffOptions(): array
+    {
+        $query = Data::query()->orderBy('name');
+
+        if (Schema::hasColumn('staff_data', 'status')) {
+            $query->where('status', 'active');
+        }
+
+        return $query->get()
+            ->map(fn(Data $staff) => [
+                'value' => (string) $staff->id,
+                'label' => $staff->name_with_title ?: (string) $staff->name,
+            ])
+            ->values()
+            ->all();
+    }
+
+    private function syncSupervisor(string $extracurricularId, string $semesterId, ?string $staffId): void
+    {
+        if ($staffId === null || $staffId === '') {
+            ExtracurricularSupervisor::query()
+                ->where('extracurricular_id', $extracurricularId)
+                ->where('semester_id', $semesterId)
+                ->delete();
+
+            return;
+        }
+
+        ExtracurricularSupervisor::query()->updateOrCreate(
+            [
+                'extracurricular_id' => $extracurricularId,
+                'semester_id'        => $semesterId,
+            ],
+            [
+                'staff_id' => $staffId,
+            ]
+        );
+    }
+
     private function tableResponse(Request $request, array $headers = [])
     {
         parse_str((string) parse_url((string) $request->header('HX-Current-URL'), PHP_URL_QUERY), $query);
@@ -97,11 +219,11 @@ class ExtracurricularOutcomeController extends Controller
         $semesterId = app(AcademicPeriod::class)->currentId();
 
         $extraAppends = array_filter([
-            'grade_search' => trim((string) ($query['grade_search'] ?? '')),
+            'grade_search'        => trim((string) ($query['grade_search'] ?? '')),
             'cocurricular_search' => trim((string) ($query['cocurricular_search'] ?? '')),
         ]);
 
-        $list = ExtracurricularOutcome::paginateForTab(
+        $list = ExtracurricularOutcome::paginateGroupedForTab(
             $semesterId,
             $filters['search'],
             $filters['page'],
@@ -111,7 +233,7 @@ class ExtracurricularOutcomeController extends Controller
         );
 
         if ($list->isEmpty() && $list->currentPage() > 1) {
-            $list = ExtracurricularOutcome::paginateForTab(
+            $list = ExtracurricularOutcome::paginateGroupedForTab(
                 $semesterId,
                 $filters['search'],
                 $list->lastPage(),
@@ -124,7 +246,7 @@ class ExtracurricularOutcomeController extends Controller
         return response()
             ->view(self::VIEW . '.extracurriculars._table', [
                 'extracurricularOutcomes' => $list,
-                'listUrl' => $list->url($list->currentPage()),
+                'listUrl'                 => $list->url($list->currentPage()),
             ])
             ->withHeaders($headers);
     }
@@ -133,8 +255,8 @@ class ExtracurricularOutcomeController extends Controller
     {
         $events = [
             'showAlert' => [
-                'type' => $type,
-                'title' => $type === 'success' ? 'Berhasil' : 'Gagal',
+                'type'    => $type,
+                'title'   => $type === 'success' ? 'Berhasil' : 'Gagal',
                 'message' => $message,
             ],
         ];

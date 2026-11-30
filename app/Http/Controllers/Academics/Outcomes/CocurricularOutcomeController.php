@@ -7,7 +7,7 @@ use App\Http\Requests\Rapor\CocurricularOutcomeRequest;
 use App\Models\Rapor\CocurricularOutcome;
 use App\Services\AcademicPeriod;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 
 class CocurricularOutcomeController extends Controller
 {
@@ -18,13 +18,37 @@ class CocurricularOutcomeController extends Controller
     {
         return view(self::VIEW . '.cocurriculars._modal-form', [
             'cocurricularOutcome' => new CocurricularOutcome(),
+            'gradeLevels'         => CocurricularOutcome::GRADE_LEVELS,
+            'templatesPayload'    => CocurricularOutcome::defaultTemplatesPayload(),
         ]);
     }
 
     public function edit(CocurricularOutcome $cocurricularOutcome)
     {
+        $siblings = CocurricularOutcome::query()
+            ->where('semester_id', $cocurricularOutcome->semester_id)
+            ->where('subdimension', $cocurricularOutcome->subdimension)
+            ->when(
+                $cocurricularOutcome->grade_level === null,
+                fn($q) => $q->whereNull('grade_level'),
+                fn($q) => $q->where('grade_level', $cocurricularOutcome->grade_level)
+            )
+            ->get()
+            ->keyBy('predicate');
+
+        $payload = CocurricularOutcome::defaultTemplatesPayload();
+        foreach (CocurricularOutcome::PREDICATES as $p) {
+            if ($siblings->has($p)) {
+                $payload[$p] = [
+                    'description' => $siblings->get($p)->description,
+                ];
+            }
+        }
+
         return view(self::VIEW . '.cocurriculars._modal-form', [
             'cocurricularOutcome' => $cocurricularOutcome,
+            'gradeLevels'         => CocurricularOutcome::GRADE_LEVELS,
+            'templatesPayload'    => $payload,
         ]);
     }
 
@@ -35,37 +59,77 @@ class CocurricularOutcomeController extends Controller
 
     public function store(CocurricularOutcomeRequest $request)
     {
-        $data = $request->validated();
-        $data['created_by'] = $request->user()?->id;
-        $data['updated_by'] = $request->user()?->id;
+        $validated = $request->validated();
+        $userId = $request->user()?->id;
 
-        CocurricularOutcome::create($data);
+        DB::transaction(function () use ($validated, $userId) {
+            foreach (CocurricularOutcome::PREDICATES as $predicate) {
+                $tpl = $validated['templates'][$predicate];
 
-        return $this->tableResponse($request, $this->notify('Capaian kokurikuler berhasil ditambahkan.'));
+                CocurricularOutcome::create([
+                    'semester_id'  => $validated['semester_id'],
+                    'subdimension' => $validated['subdimension'],
+                    'grade_level'  => $validated['grade_level'],
+                    'predicate'    => $predicate,
+                    'description'  => $tpl['description'],
+                    'is_active'    => true,
+                    'created_by'   => $userId,
+                    'updated_by'   => $userId,
+                ]);
+            }
+        });
+
+        return $this->tableResponse($request, $this->notify('Template capaian kokurikuler berhasil ditambahkan.'));
     }
 
     public function update(CocurricularOutcomeRequest $request, CocurricularOutcome $cocurricularOutcome)
     {
-        $data = Arr::except($request->validated(), ['semester_id']);
-        $data['updated_by'] = $request->user()?->id;
+        $validated = $request->validated();
+        $userId = $request->user()?->id;
 
-        $cocurricularOutcome->update($data);
+        DB::transaction(function () use ($validated, $cocurricularOutcome, $userId) {
+            foreach (CocurricularOutcome::PREDICATES as $predicate) {
+                $tpl = $validated['templates'][$predicate];
 
-        return $this->tableResponse($request, $this->notify('Capaian kokurikuler berhasil diperbarui.'));
+                CocurricularOutcome::updateOrCreate(
+                    [
+                        'semester_id'  => $cocurricularOutcome->semester_id,
+                        'subdimension' => $cocurricularOutcome->subdimension,
+                        'grade_level'  => $cocurricularOutcome->grade_level,
+                        'predicate'    => $predicate,
+                    ],
+                    [
+                        'description' => $tpl['description'],
+                        'is_active'   => true,
+                        'updated_by'  => $userId,
+                    ]
+                );
+            }
+        });
+
+        return $this->tableResponse($request, $this->notify('Template capaian kokurikuler berhasil diperbarui.'));
     }
 
     public function destroy(Request $request, CocurricularOutcome $cocurricularOutcome)
     {
-        $cocurricularOutcome->delete();
+        CocurricularOutcome::query()
+            ->where('semester_id', $cocurricularOutcome->semester_id)
+            ->where('subdimension', $cocurricularOutcome->subdimension)
+            ->when(
+                $cocurricularOutcome->grade_level === null,
+                fn($q) => $q->whereNull('grade_level'),
+                fn($q) => $q->where('grade_level', $cocurricularOutcome->grade_level)
+            )
+            ->delete();
 
-        return $this->tableResponse($request, $this->notify('Capaian kokurikuler berhasil dihapus.'));
+        return $this->tableResponse($request, $this->notify('Template capaian kokurikuler berhasil dihapus.'));
     }
 
     public static function filters(array $query): array
     {
         return [
             'search' => trim((string) ($query['cocurricular_search'] ?? '')),
-            'page' => max(1, (int) ($query['cocurricular_page'] ?? 1)),
+            'page'   => max(1, (int) ($query['cocurricular_page'] ?? 1)),
         ];
     }
 
@@ -81,11 +145,11 @@ class CocurricularOutcomeController extends Controller
         $semesterId = app(AcademicPeriod::class)->currentId();
 
         $extraAppends = array_filter([
-            'grade_search' => trim((string) ($query['grade_search'] ?? '')),
+            'grade_search'           => trim((string) ($query['grade_search'] ?? '')),
             'extracurricular_search' => trim((string) ($query['extracurricular_search'] ?? '')),
         ]);
 
-        $list = CocurricularOutcome::paginateForTab(
+        $list = CocurricularOutcome::paginateGroupedForTab(
             $semesterId,
             $filters['search'],
             $filters['page'],
@@ -95,7 +159,7 @@ class CocurricularOutcomeController extends Controller
         );
 
         if ($list->isEmpty() && $list->currentPage() > 1) {
-            $list = CocurricularOutcome::paginateForTab(
+            $list = CocurricularOutcome::paginateGroupedForTab(
                 $semesterId,
                 $filters['search'],
                 $list->lastPage(),
@@ -108,7 +172,7 @@ class CocurricularOutcomeController extends Controller
         return response()
             ->view(self::VIEW . '.cocurriculars._table', [
                 'cocurricularOutcomes' => $list,
-                'listUrl' => $list->url($list->currentPage()),
+                'listUrl'              => $list->url($list->currentPage()),
             ])
             ->withHeaders($headers);
     }
@@ -117,8 +181,8 @@ class CocurricularOutcomeController extends Controller
     {
         $events = [
             'showAlert' => [
-                'type' => $type,
-                'title' => $type === 'success' ? 'Berhasil' : 'Gagal',
+                'type'    => $type,
+                'title'   => $type === 'success' ? 'Berhasil' : 'Gagal',
                 'message' => $message,
             ],
         ];

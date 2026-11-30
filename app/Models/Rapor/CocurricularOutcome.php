@@ -3,12 +3,12 @@
 namespace App\Models\Rapor;
 
 use App\Models\CoreSemester;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 
 class CocurricularOutcome extends Model
 {
@@ -18,22 +18,25 @@ class CocurricularOutcome extends Model
 
     protected $guarded = ['id'];
 
+    public const PREDICATES = ['A', 'B', 'C'];
+
+    public const PREDICATE_LABELS = [
+        'A' => 'Mahir',
+        'B' => 'Cakap',
+        'C' => 'Berkembang',
+    ];
+
+    public const GRADE_LEVELS = [
+        ['value' => '10', 'label' => 'Kelas X (10)'],
+        ['value' => '11', 'label' => 'Kelas XI (11)'],
+        ['value' => '12', 'label' => 'Kelas XII (12)'],
+    ];
+
     protected function casts(): array
     {
         return [
             'is_active' => 'boolean',
         ];
-    }
-
-    /**
-     * Alias 'name' -> kolom 'subdimension' di tabel rapor_cocurricular_achievement_templates.
-     */
-    protected function name(): Attribute
-    {
-        return Attribute::make(
-            get: fn(mixed $value, array $attributes) => $attributes['subdimension'] ?? '',
-            set: fn(mixed $value) => ['subdimension' => $value],
-        );
     }
 
     public function semester(): BelongsTo
@@ -51,12 +54,16 @@ class CocurricularOutcome extends Model
 
         return $query->where(function (Builder $sub) use ($term) {
             $sub->where('subdimension', 'like', "%{$term}%")
+                ->orWhere('grade_level', 'like', "%{$term}%")
                 ->orWhere('predicate', 'like', "%{$term}%")
                 ->orWhere('description', 'like', "%{$term}%");
         });
     }
 
-    public static function paginateForTab(
+    /**
+     * Mengambil grup (subdimension + grade_level) yang dipaginasi secara utuh (masing-masing memuat A, B, C).
+     */
+    public static function paginateGroupedForTab(
         ?string $semesterId,
         string $search,
         int $page,
@@ -64,20 +71,86 @@ class CocurricularOutcome extends Model
         string $path,
         array $appends = []
     ): LengthAwarePaginator {
+        $page = max(1, $page);
         $queryAppends = array_filter(array_merge($appends, [
             'cocurricular_search' => $search,
         ]));
 
-        return static::query()
-            ->when(
-                filled($semesterId),
-                fn(Builder $q) => $q->where('semester_id', $semesterId),
-                fn(Builder $q) => $q->whereRaw('1 = 0')
-            )
+        if (blank($semesterId)) {
+            return (new LengthAwarePaginator([], 0, $perPage, $page, [
+                'path' => $path,
+                'pageName' => 'cocurricular_page',
+            ]))->appends($queryAppends);
+        }
+
+        $pairs = static::query()
+            ->where('semester_id', $semesterId)
             ->search($search)
-            ->latest()
-            ->paginate($perPage, ['*'], 'cocurricular_page', max(1, $page))
-            ->withPath($path)
-            ->appends($queryAppends);
+            ->select(['subdimension', 'grade_level'])
+            ->groupBy('subdimension', 'grade_level')
+            ->orderBy('subdimension')
+            ->orderByRaw('CAST(grade_level AS UNSIGNED) ASC')
+            ->get();
+
+        $total = $pairs->count();
+        $slicedPairs = $pairs->slice(($page - 1) * $perPage, $perPage)->values();
+
+        if ($slicedPairs->isEmpty()) {
+            return (new LengthAwarePaginator([], $total, $perPage, $page, [
+                'path' => $path,
+                'pageName' => 'cocurricular_page',
+            ]))->appends($queryAppends);
+        }
+
+        $rows = static::query()
+            ->where('semester_id', $semesterId)
+            ->where(function (Builder $q) use ($slicedPairs) {
+                foreach ($slicedPairs as $pair) {
+                    $q->orWhere(function (Builder $sub) use ($pair) {
+                        $sub->where('subdimension', $pair->subdimension)
+                            ->when(
+                                $pair->grade_level === null,
+                                fn(Builder $w) => $w->whereNull('grade_level'),
+                                fn(Builder $w) => $w->where('grade_level', $pair->grade_level)
+                            );
+                    });
+                }
+            })
+            ->orderByRaw("FIELD(predicate, 'A', 'B', 'C')")
+            ->get();
+
+        $groupedRows = $rows->groupBy(fn(self $r) => mb_strtolower(trim((string) $r->subdimension)) . '|' . ($r->grade_level ?? ''));
+
+        $items = $slicedPairs->map(function ($pair) use ($groupedRows) {
+            $key = mb_strtolower(trim((string) $pair->subdimension)) . '|' . ($pair->grade_level ?? '');
+            /** @var Collection<int, self> $items */
+            $items = $groupedRows->get($key, collect());
+            $first = $items->first();
+
+            return [
+                'key'          => $key,
+                'anchor_id'    => $first?->id,
+                'subdimension' => $first?->subdimension ?? $pair->subdimension,
+                'grade_level'  => $pair->grade_level,
+                'items'        => $items->values(),
+            ];
+        });
+
+        return (new LengthAwarePaginator($items, $total, $perPage, $page, [
+            'path' => $path,
+            'pageName' => 'cocurricular_page',
+        ]))->appends($queryAppends);
+    }
+
+    public static function defaultTemplatesPayload(): array
+    {
+        $payload = [];
+        foreach (self::PREDICATES as $p) {
+            $payload[$p] = [
+                'description' => '',
+            ];
+        }
+
+        return $payload;
     }
 }

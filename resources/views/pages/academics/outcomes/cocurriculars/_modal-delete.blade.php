@@ -8,8 +8,16 @@
                 <i data-lucide="trash-2" class="size-7"></i>
             </div>
 
-            <h3 class="mt-4 font-bold text-foreground text-lg">Hapus Capaian Kokurikuler?</h3>
-            <p class="mt-1 text-sm font-semibold text-foreground">{{ $cocurricularOutcome->name }}</p>
+            <h3 class="mt-4 font-bold text-foreground text-lg">Hapus Template Kokurikuler?</h3>
+            <p class="mt-1 text-sm font-semibold text-foreground">
+                {{ $cocurricularOutcome->subdimension }}
+                @if ($cocurricularOutcome->grade_level)
+                <span class="text-secondary">&bull; Kelas {{ $cocurricularOutcome->grade_level }}</span>
+                @endif
+            </p>
+            <p class="mt-2 text-xs text-secondary">
+                Seluruh deskripsi capaian untuk Predikat <b>A, B, dan C</b> pada subdimensi dan tingkat kelas ini akan dihapus.
+            </p>
             <p class="mt-3 text-sm text-secondary leading-relaxed">Tindakan ini tidak dapat dibatalkan.</p>
         </div>
 

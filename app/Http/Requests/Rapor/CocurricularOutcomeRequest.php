@@ -22,50 +22,82 @@ class CocurricularOutcomeRequest extends FormRequest
         $bound = $this->route('cocurricularOutcome');
         $existing = $bound instanceof CocurricularOutcome ? $bound : null;
 
-        $subdimension = $this->filled('subdimension')
-            ? trim((string) $this->input('subdimension'))
-            : trim((string) $this->input('name'));
+        $rawTemplates = (array) $this->input('templates', []);
+        $normalizedTemplates = [];
+
+        foreach (CocurricularOutcome::PREDICATES as $predicate) {
+            $row = (array) ($rawTemplates[$predicate] ?? []);
+            $normalizedTemplates[$predicate] = [
+                'description' => trim((string) ($row['description'] ?? '')),
+            ];
+        }
 
         $this->merge([
             'semester_id'  => $existing?->semester_id ?? app(AcademicPeriod::class)->currentId(),
-            'subdimension' => $subdimension,
-            'grade_level'  => $this->filled('grade_level') ? trim((string) $this->input('grade_level')) : ($existing?->grade_level ?? null),
-            'predicate'    => $this->filled('predicate') ? trim((string) $this->input('predicate')) : ($existing?->predicate ?? '-'),
-            'description'  => trim((string) $this->input('description')),
-            'is_active'    => $this->has('is_active') ? $this->boolean('is_active') : ($existing?->is_active ?? true),
+            'subdimension' => $existing ? (string) $existing->subdimension : trim((string) $this->input('subdimension')),
+            'grade_level'  => $existing ? (string) $existing->grade_level : trim((string) $this->input('grade_level')),
+            'templates'    => $normalizedTemplates,
         ]);
     }
 
     public function rules(): array
     {
-        return [
+        $bound = $this->route('cocurricularOutcome');
+        $isEdit = $bound instanceof CocurricularOutcome && $bound->exists;
+        $semesterId = $this->input('semester_id');
+        $gradeLevel = $this->input('grade_level');
+
+        $rules = [
             'semester_id'  => ['required', 'uuid', Rule::exists('core_semesters', 'id')],
             'subdimension' => ['required', 'string', 'max:255'],
-            'grade_level'  => ['nullable', 'string', 'max:10'],
-            'predicate'    => ['required', 'string', 'max:255'],
-            'description'  => ['required', 'string', 'max:2000'],
-            'is_active'    => ['boolean'],
+            'grade_level'  => ['required', Rule::in(['10', '11', '12'])],
+            'templates'    => ['required', 'array'],
         ];
+
+        if (! $isEdit) {
+            $rules['subdimension'][] = Rule::unique('rapor_cocurricular_achievement_templates', 'subdimension')
+                ->where(fn($q) => $q
+                    ->where('semester_id', $semesterId)
+                    ->where('grade_level', $gradeLevel));
+        }
+
+        foreach (CocurricularOutcome::PREDICATES as $p) {
+            $rules["templates.{$p}.description"] = ['required', 'string', 'max:2000'];
+        }
+
+        return $rules;
     }
 
     public function attributes(): array
     {
-        return [
+        $attrs = [
             'semester_id'  => 'semester',
-            'subdimension' => 'judul/aspek kokurikuler',
+            'subdimension' => 'subdimensi',
             'grade_level'  => 'tingkat kelas',
-            'predicate'    => 'predikat',
-            'description'  => 'deskripsi capaian',
         ];
+
+        foreach (CocurricularOutcome::PREDICATES as $p) {
+            $attrs["templates.{$p}.description"] = "deskripsi predikat {$p}";
+        }
+
+        return $attrs;
     }
 
     public function messages(): array
     {
-        return [
+        $messages = [
             'semester_id.required'  => 'Semester aktif belum ditentukan.',
-            'subdimension.required' => 'Judul/aspek kokurikuler wajib diisi.',
-            'description.required'  => 'Deskripsi capaian kokurikuler wajib diisi.',
+            'subdimension.required' => 'Subdimensi wajib diisi.',
+            'subdimension.unique'   => 'Template kokurikuler untuk subdimensi dan tingkat kelas ini sudah ada pada semester aktif.',
+            'grade_level.required'  => 'Tingkat kelas wajib dipilih.',
+            'grade_level.in'        => 'Tingkat kelas tidak valid.',
         ];
+
+        foreach (CocurricularOutcome::PREDICATES as $p) {
+            $messages["templates.{$p}.description.required"] = "Deskripsi predikat {$p} wajib diisi.";
+        }
+
+        return $messages;
     }
 
     protected function failedValidation(Validator $validator): void
@@ -78,7 +110,7 @@ class CocurricularOutcomeRequest extends FormRequest
 
         $bound = $this->route('cocurricularOutcome');
         $item = $bound instanceof CocurricularOutcome ? $bound : new CocurricularOutcome();
-        $item->fill($this->only(['semester_id', 'subdimension', 'grade_level', 'predicate', 'description', 'is_active']));
+        $item->fill($this->only(['semester_id', 'subdimension', 'grade_level']));
 
         $errors = (new ViewErrorBag())->put('default', $validator->errors());
 
@@ -86,6 +118,8 @@ class CocurricularOutcomeRequest extends FormRequest
             response()
                 ->view('pages.academics.outcomes.cocurriculars._modal-form', [
                     'cocurricularOutcome' => $item,
+                    'gradeLevels'         => CocurricularOutcome::GRADE_LEVELS,
+                    'templatesPayload'    => $this->input('templates', CocurricularOutcome::defaultTemplatesPayload()),
                     'errors'              => $errors,
                 ])
                 ->withHeaders(['HX-Retarget' => '#modal-container', 'HX-Reswap' => 'innerHTML'])

@@ -8,9 +8,11 @@
                 <i data-lucide="trash-2" class="size-7"></i>
             </div>
 
-            <h3 class="mt-4 font-bold text-foreground text-lg">Hapus Capaian Ekstrakurikuler?</h3>
+            <h3 class="mt-4 font-bold text-foreground text-lg">Hapus Capaian &amp; Pembina Ekstrakurikuler?</h3>
             <p class="mt-1 text-sm font-semibold text-foreground">{{ $extracurricularOutcome->extracurricular?->name ?? '-' }}</p>
-            <p class="mt-2 text-xs text-secondary line-clamp-2">{{ $extracurricularOutcome->description }}</p>
+            <p class="mt-2 text-xs text-secondary">
+                Seluruh deskripsi capaian Predikat <b>A, B, dan C</b> beserta penugasan pembina pada semester ini akan dihapus.
+            </p>
             <p class="mt-3 text-sm text-secondary leading-relaxed">Tindakan ini tidak dapat dibatalkan.</p>
         </div>
 

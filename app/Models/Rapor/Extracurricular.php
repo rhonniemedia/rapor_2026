@@ -7,7 +7,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Extracurricular extends Model
 {
@@ -42,18 +41,6 @@ class Extracurricular extends Model
         return $this->hasMany(ExtracurricularSupervisor::class, 'extracurricular_id');
     }
 
-    public function currentSupervisor(?string $semesterId = null): HasOne
-    {
-        $relation = $this->hasOne(ExtracurricularSupervisor::class, 'extracurricular_id')
-            ->with('staff');
-
-        if ($semesterId) {
-            $relation->where('semester_id', $semesterId);
-        }
-
-        return $relation;
-    }
-
     public function isInUse(): bool
     {
         return $this->supervisors()->exists();
@@ -69,10 +56,7 @@ class Extracurricular extends Model
 
         return $query->where(function (Builder $sub) use ($term) {
             $sub->where('name', 'like', "%{$term}%")
-                ->orWhere('description', 'like', "%{$term}%")
-                ->orWhereHas('supervisors.staff', function (Builder $staffQuery) use ($term) {
-                    $staffQuery->where('name', 'like', "%{$term}%");
-                });
+                ->orWhere('description', 'like', "%{$term}%");
         });
     }
 
@@ -88,21 +72,12 @@ class Extracurricular extends Model
     public static function paginateForIndex(
         string $search,
         string $status,
-        ?string $semesterId,
         int $page,
         int $perPage,
         string $path,
         array $appends = []
     ): LengthAwarePaginator {
         return static::query()
-            ->with([
-                'supervisors' => function ($q) use ($semesterId) {
-                    if ($semesterId) {
-                        $q->where('semester_id', $semesterId);
-                    }
-                    $q->with('staff');
-                },
-            ])
             ->withCount('supervisors')
             ->search($search)
             ->ofStatus($status)

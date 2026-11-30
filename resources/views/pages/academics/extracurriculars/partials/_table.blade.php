@@ -8,45 +8,37 @@
     {{-- ============ 1. DESKTOP TABLE ============ --}}
     <x-ui.table>
         <thead>
-            <tr class="border-b border-border">
-                <x-ui.table.th width="w-[35%]" sub="Nama | Pembina">Ekstrakurikuler</x-ui.table.th>
-                <x-ui.table.th width="w-[35%]" sub="Kegiatan Ekstrakurikuler">Deskripsi</x-ui.table.th>
-                <x-ui.table.th width="w-[20%]" sub="Aktif | Arsip">Status</x-ui.table.th>
-                <x-ui.table.th width="w-[10%]" sub="Kelola">Aksi</x-ui.table.th>
+            <tr class="border-b border-border text-left">
+                <x-ui.table.th width="w-[30]" sub="Nama Kegiatan" class="text-left">Ekstrakurikuler</x-ui.table.th>
+                <x-ui.table.th width="w-[30]" sub="Keterangan Kegiatan" class="text-left">Deskripsi</x-ui.table.th>
+                <x-ui.table.th width="w-[30]" sub="Aktif | Arsip" class="text-left">Status</x-ui.table.th>
+                <x-ui.table.th width="w-[10%]" sub="Kelola" class="text-left">Aksi</x-ui.table.th>
             </tr>
         </thead>
-        <tbody class="divide-y divide-border border-b border-border">
+        <tbody class="divide-y divide-border border-b border-border text-left">
             @forelse ($extracurriculars as $e)
-            @php
-            $supervisor = $e->supervisors->first();
-            $supervisorName = $supervisor?->staff?->name_with_title
-            ?: ($supervisor?->staff?->name ?? 'Belum ditetapkan');
-            @endphp
             <tr id="row-extracurricular-{{ $e->id }}" class="group transition-colors hover:bg-muted/40">
-                {{-- Kolom 1: Ekstrakurikuler (Nama | Pembina) --}}
-                <x-ui.table.td>
+                {{-- Kolom 1: Nama Ekstrakurikuler --}}
+                <x-ui.table.td class="text-left">
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="size-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
                             <i data-lucide="trophy" class="size-5 text-primary"></i>
                         </div>
                         <div class="min-w-0 flex-1">
                             <x-ui.table.text :text="$e->name" class="font-semibold text-foreground text-sm" />
-                            <div class="text-xs text-secondary mt-1 truncate">
-                                Pembina: <span class="font-medium text-foreground/85">{{ $supervisorName }}</span>
-                            </div>
                         </div>
                     </div>
                 </x-ui.table.td>
 
                 {{-- Kolom 2: Deskripsi --}}
-                <x-ui.table.td>
+                <x-ui.table.td class="text-left">
                     <div class="text-sm text-foreground truncate" title="{{ $e->description ?? '' }}">
                         {{ $e->description ?: '-' }}
                     </div>
                 </x-ui.table.td>
 
                 {{-- Kolom 3: Status --}}
-                <x-ui.table.td>
+                <x-ui.table.td class="text-left">
                     @if ($e->isActive())
                     <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 text-xs font-semibold">
                         <span class="size-1.5 rounded-full bg-emerald-500"></span>Aktif
@@ -58,9 +50,29 @@
                     @endif
                 </x-ui.table.td>
 
-                {{-- Kolom 4: Aksi --}}
-                <x-ui.table.td>
-                    @include('pages.academics.extracurriculars.partials._actions', ['e' => $e])
+                {{-- Kolom 4: Aksi (Edit & Hapus) --}}
+                <x-ui.table.td class="text-left">
+                    <div class="inline-flex items-center justify-start gap-1.5">
+                        <button type="button"
+                            title="Edit Ekstrakurikuler"
+                            hx-get="{{ route('academics.extracurriculars.edit', $e->id) }}"
+                            hx-target="#modal-container"
+                            hx-select="unset"
+                            hx-swap="innerHTML"
+                            class="size-8 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:bg-primary/5 hover:text-primary hover:border-primary/30 transition-colors cursor-pointer">
+                            <i data-lucide="square-pen" class="size-4 pointer-events-none"></i>
+                        </button>
+
+                        <button type="button"
+                            title="Hapus Ekstrakurikuler"
+                            hx-get="{{ route('academics.extracurriculars.confirm-delete', $e->id) }}"
+                            hx-target="#modal-container"
+                            hx-select="unset"
+                            hx-swap="innerHTML"
+                            class="size-8 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:bg-error/10 hover:text-error hover:border-error/30 transition-colors cursor-pointer">
+                            <i data-lucide="trash-2" class="size-4 pointer-events-none"></i>
+                        </button>
+                    </div>
                 </x-ui.table.td>
             </tr>
             @empty
@@ -77,13 +89,8 @@
     </x-ui.table>
 
     {{-- ============ 2. MOBILE CARDS ============ --}}
-    <div class="lg:hidden divide-y divide-border border-y border-border -mx-5 mt-2 mb-4">
+    <div class="lg:hidden divide-y divide-border border-y border-border -mx-5 mt-2 mb-4 text-left">
         @forelse ($extracurriculars as $e)
-        @php
-        $supervisor = $e->supervisors->first();
-        $supervisorName = $supervisor?->staff?->name_with_title
-        ?: ($supervisor?->staff?->name ?? 'Belum ditetapkan');
-        @endphp
         <div id="card-extracurricular-{{ $e->id }}" class="px-5 py-4">
             <div class="flex items-start justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
@@ -92,7 +99,6 @@
                     </div>
                     <div class="min-w-0">
                         <div class="font-semibold text-foreground text-sm truncate">{{ $e->name }}</div>
-                        <p class="text-xs text-secondary mt-1 truncate">{{ $supervisorName }}</p>
                     </div>
                 </div>
                 @if ($e->isActive())
@@ -109,8 +115,26 @@
                 </div>
             </div>
 
-            <div class="mt-3 flex items-center justify-end">
-                @include('pages.academics.extracurriculars.partials._actions', ['e' => $e])
+            <div class="mt-3 flex items-center justify-start gap-1.5">
+                <button type="button"
+                    title="Edit Ekstrakurikuler"
+                    hx-get="{{ route('academics.extracurriculars.edit', $e->id) }}"
+                    hx-target="#modal-container"
+                    hx-select="unset"
+                    hx-swap="innerHTML"
+                    class="size-8 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:bg-primary/5 hover:text-primary hover:border-primary/30 transition-colors cursor-pointer">
+                    <i data-lucide="square-pen" class="size-4 pointer-events-none"></i>
+                </button>
+
+                <button type="button"
+                    title="Hapus Ekstrakurikuler"
+                    hx-get="{{ route('academics.extracurriculars.confirm-delete', $e->id) }}"
+                    hx-target="#modal-container"
+                    hx-select="unset"
+                    hx-swap="innerHTML"
+                    class="size-8 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:bg-error/10 hover:text-error hover:border-error/30 transition-colors cursor-pointer">
+                    <i data-lucide="trash-2" class="size-4 pointer-events-none"></i>
+                </button>
             </div>
         </div>
         @empty

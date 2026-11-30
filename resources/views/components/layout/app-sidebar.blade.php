@@ -75,16 +75,6 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
                         </div>
                     </div>
                 </a>
-                {{-- Capaian Pembelajaran --}}
-                <a href="{{ route('academics.outcomes.index') }}" class="group cursor-pointer">
-                    <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('academics.outcomes.*') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
-                        <div class="flex items-center gap-3">
-                            <i data-lucide="target"
-                                class="size-5 transition-all duration-300 {{ request()->routeIs('academics.outcomes.*') ? 'text-primary' : 'text-secondary group-hover:text-foreground' }}"></i>
-                            <span class="text-sm font-medium transition-all duration-300 {{ request()->routeIs('academics.outcomes.*') ? 'font-semibold text-primary' : 'text-secondary group-hover:text-foreground' }}">Capaian Pembelajaran</span>
-                        </div>
-                    </div>
-                </a>
                 {{-- Ekstrakurikuler --}}
                 <a href="{{ route('academics.extracurriculars.index') }}" class="group cursor-pointer">
                     <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('academics.extracurriculars.*') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
@@ -92,6 +82,16 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
                             <i data-lucide="trophy"
                                 class="size-5 transition-all duration-300 {{ request()->routeIs('academics.extracurriculars.*') ? 'text-primary' : 'text-secondary group-hover:text-foreground' }}"></i>
                             <span class="text-sm font-medium transition-all duration-300 {{ request()->routeIs('academics.extracurriculars.*') ? 'font-semibold text-primary' : 'text-secondary group-hover:text-foreground' }}">Ekstrakurikuler</span>
+                        </div>
+                    </div>
+                </a>
+                {{-- Capaian Pembelajaran --}}
+                <a href="{{ route('academics.outcomes.index') }}" class="group cursor-pointer">
+                    <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('academics.outcomes.*') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
+                        <div class="flex items-center gap-3">
+                            <i data-lucide="target"
+                                class="size-5 transition-all duration-300 {{ request()->routeIs('academics.outcomes.*') ? 'text-primary' : 'text-secondary group-hover:text-foreground' }}"></i>
+                            <span class="text-sm font-medium transition-all duration-300 {{ request()->routeIs('academics.outcomes.*') ? 'font-semibold text-primary' : 'text-secondary group-hover:text-foreground' }}">Capaian</span>
                         </div>
                     </div>
                 </a>

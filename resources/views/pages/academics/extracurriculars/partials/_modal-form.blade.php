@@ -10,13 +10,7 @@ $actionUrl = $isEdit
 
 $nameValue = old('name', $item->name ?? '');
 $descriptionValue = old('description', $item->description ?? '');
-$staffIdValue = old('staff_id', $selectedStaffId ?? '');
 $statusValue = old('status', $item->status ?? \App\Models\Rapor\Extracurricular::STATUS_ACTIVE);
-
-$staffSelectOptions = collect($staffOptions ?? [])
-->prepend(['value' => '', 'label' => '-- Pilih Pembina --'])
-->values()
-->all();
 @endphp
 
 <div x-data="{ open: false }"
@@ -33,7 +27,7 @@ $staffSelectOptions = collect($staffOptions ?? [])
                 <div class="min-w-0">
                     <h3 class="font-bold text-foreground text-base sm:text-lg leading-tight truncate">{{ $modalTitle }}</h3>
                     <p class="text-xs sm:text-sm text-secondary mt-0.5 truncate">
-                        {{ $isEdit ? $item->getOriginal('name') : 'Data kegiatan ekstrakurikuler rapor' }}
+                        {{ $isEdit ? $item->getOriginal('name') : 'Master kegiatan ekstrakurikuler rapor' }}
                     </p>
                 </div>
             </div>
@@ -80,19 +74,6 @@ $staffSelectOptions = collect($staffOptions ?? [])
                             placeholder="Keterangan kegiatan ekstrakurikuler"
                             class="w-full rounded-xl border {{ $errors->has('description') ? 'border-error' : 'border-border' }} px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary">{{ $descriptionValue }}</textarea>
                         @error('description')
-                        <p class="text-xs text-error mt-1">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    {{-- Pembina --}}
-                    <div>
-                        <label class="block text-sm font-medium text-foreground mb-1.5">Pembina</label>
-                        <x-ui.select
-                            name="staff_id"
-                            :options="$staffSelectOptions"
-                            :value="(string) $staffIdValue"
-                            placeholder="-- Pilih Pembina --" />
-                        @error('staff_id')
                         <p class="text-xs text-error mt-1">{{ $message }}</p>
                         @enderror
                     </div>
