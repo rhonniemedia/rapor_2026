@@ -1,15 +1,16 @@
 <?php
 
-use App\Http\Controllers\Academics\Relations\CurriculumController;
 use App\Http\Controllers\Academics\Extracurriculars\ExtracurricularController;
 use App\Http\Controllers\Academics\Outcomes\CocurricularOutcomeController;
 use App\Http\Controllers\Academics\Outcomes\ExtracurricularOutcomeController;
 use App\Http\Controllers\Academics\Outcomes\OutcomeController;
+use App\Http\Controllers\Academics\Relations\CurriculumController;
 use App\Http\Controllers\Academics\Subjects\ConcentrationSubjectController;
 use App\Http\Controllers\Academics\Subjects\CurriculumSubjectController;
 use App\Http\Controllers\Academics\Subjects\SubjectController;
 use App\Http\Controllers\Academics\Subjects\SubjectGroupController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Classes\Classes\ClassGroupController;
 use App\Http\Controllers\Home\HomeController;
 use App\Http\Controllers\Settings\AcademicPeriodController;
 use App\Http\Middleware\AuthorizeAppAccess;
@@ -94,15 +95,6 @@ Route::middleware(['auth', AuthorizeAppAccess::class, ShareAcademicPeriod::class
                 Route::delete('/{curriculumSubject}', 'destroy')->name('destroy');
             });
 
-            Route::controller(ConcentrationSubjectController::class)->prefix('concentration-subjects')->name('concentration-subjects.')->group(function () {
-                Route::get('/create', 'create')->name('create');
-                Route::post('/', 'store')->name('store');
-                Route::get('/{concentrationSubject}/edit', 'edit')->name('edit');
-                Route::put('/{concentrationSubject}', 'update')->name('update');
-                Route::get('/{concentrationSubject}/delete', 'confirmDelete')->name('confirm-delete');
-                Route::delete('/{concentrationSubject}', 'destroy')->name('destroy');
-            });
-
             Route::controller(SubjectController::class)->group(function () {
                 Route::get('/', 'index')->name('index');
                 Route::get('/create', 'create')->name('create');
@@ -157,6 +149,18 @@ Route::middleware(['auth', AuthorizeAppAccess::class, ShareAcademicPeriod::class
                 Route::get('/{extracurricularOutcome}/delete', 'confirmDelete')->name('confirm-delete');
                 Route::delete('/{extracurricularOutcome}', 'destroy')->name('destroy');
             });
+        });
+    });
+
+    Route::prefix('classes')->name('classes.')->group(function () {
+        // 1. Sub-menu: Daftar Rombongan Belajar (classes.classes.*)
+        Route::prefix('classes')->name('classes.')->group(function () {
+            Route::get('/', [ClassGroupController::class, 'index'])->name('index');
+        });
+
+        // 2. Sub-menu: Guru Mengajar / Penugasan Guru (classes.teachers.*)
+        Route::prefix('teachers')->name('teachers.')->group(function () {
+            // Route::get('/', [TeachingAssignmentController::class, 'index'])->name('index');
         });
     });
 });
