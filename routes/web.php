@@ -5,7 +5,6 @@ use App\Http\Controllers\Academics\Outcomes\CocurricularOutcomeController;
 use App\Http\Controllers\Academics\Outcomes\ExtracurricularOutcomeController;
 use App\Http\Controllers\Academics\Outcomes\OutcomeController;
 use App\Http\Controllers\Academics\Relations\CurriculumController;
-use App\Http\Controllers\Academics\Subjects\ConcentrationSubjectController;
 use App\Http\Controllers\Academics\Subjects\CurriculumSubjectController;
 use App\Http\Controllers\Academics\Subjects\SubjectController;
 use App\Http\Controllers\Academics\Subjects\SubjectGroupController;
