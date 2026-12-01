@@ -22,7 +22,7 @@
             <tr id="row-class-group-{{ $rombel->id }}" class="group transition-colors hover:bg-muted/40">
                 {{-- Kolom 1: Rombongan Belajar --}}
                 <x-ui.table.td class="text-left">
-                    <a href="#" class="flex items-center gap-3 min-w-0 group/link">
+                    <a href="{{ route('classes.classes.show', $rombel->id) }}" class="flex items-center gap-3 min-w-0 group/link">
                         <div class="size-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                             <i data-lucide="school" class="size-5"></i>
                         </div>
@@ -71,7 +71,7 @@
 
                 {{-- Kolom 4: Aksi (Show sementara ke #) --}}
                 <x-ui.table.td class="text-left">
-                    <a href="#"
+                    <a href="{{ route('classes.classes.show', $rombel->id) }}"
                         title="Kelola Rombongan Belajar"
                         class="size-8 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:bg-primary/5 hover:text-primary hover:border-primary/30 transition-colors">
                         <i data-lucide="eye" class="size-4 pointer-events-none"></i>
@@ -103,7 +103,7 @@
 
         <div id="card-class-group-{{ $rombel->id }}" class="px-5 py-4">
             <div class="flex items-start justify-between gap-3">
-                <a href="#" class="flex items-center gap-3 min-w-0">
+                <a href="{{ route('classes.classes.show', $rombel->id) }}" class="flex items-center gap-3 min-w-0">
                     <div class="size-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                         <i data-lucide="school" class="size-5"></i>
                     </div>
@@ -139,7 +139,7 @@
             </div>
 
             <div class="mt-3 flex items-center justify-start">
-                <a href="#"
+                <a href="{{ route('classes.classes.show', $rombel->id) }}"
                     title="Kelola Rombongan Belajar"
                     class="size-8 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:bg-primary/5 hover:text-primary hover:border-primary/30 transition-colors">
                     <i data-lucide="eye" class="size-4 pointer-events-none"></i>

@@ -38,6 +38,15 @@ class Subject extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::saving(function ($m) {
+            $m->religion_hash = $m->religion
+                ? hash('sha256', mb_strtolower(trim($m->religion)))
+                : null;
+        });
+    }
+
     public static function statusOptions(): array
     {
         return [

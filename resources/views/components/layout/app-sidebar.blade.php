@@ -23,7 +23,7 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
             <i data-lucide="x" class="size-6 text-secondary"></i>
         </button>
     </div>
-    {{-- Navigasi utama: pola grup collapsible, hover, dan status aktif mengikuti sidebar referensi. --}}
+    {{-- Navigasi utama --}}
     <div class="flex flex-1 flex-col gap-2 overflow-y-auto p-5 pb-28 scrollbar-hide">
         {{-- Dashboard --}}
         <div x-data="{ open: true }" class="flex flex-col gap-1">
@@ -98,7 +98,8 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
             </div>
         </div>
 
-        <div x-data="{ open: {{ request()->routeIs('rombel.*') ? 'true' : 'false' }} }" class="mt-4 flex flex-col gap-1">
+        {{-- Rombongan Belajar --}}
+        <div x-data="{ open: {{ request()->routeIs('classes.*') ? 'true' : 'false' }} }" class="mt-4 flex flex-col gap-1">
             <button @click="open = !open"
                 class="mb-2 flex w-full cursor-pointer items-center justify-between px-3 text-sm font-bold text-foreground focus:outline-none">
                 <span>Rombongan Belajar</span>
@@ -106,26 +107,27 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
                     :class="open ? 'rotate-180' : ''"></i>
             </button>
             <div x-show="open" x-collapse class="flex flex-col gap-1">
-                <a href="#" class="group cursor-pointer">
-                    <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('rombel.index') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
+                <a href="{{ route('classes.teachers.index') }}" class="group cursor-pointer">
+                    <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('classes.teachers.*') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
                         <div class="flex items-center gap-3">
-                            <i data-lucide="users"
-                                class="size-5 transition-all duration-300 {{ request()->routeIs('rombel.index') ? 'text-primary' : 'text-secondary group-hover:text-foreground' }}"></i>
-                            <span class="text-sm font-medium transition-all duration-300 {{ request()->routeIs('rombel.index') ? 'font-semibold text-primary' : 'text-secondary group-hover:text-foreground' }}">Daftar Rombel</span>
+                            <i data-lucide="user-round-check"
+                                class="size-5 transition-all duration-300 {{ request()->routeIs('classes.teachers.*') ? 'text-primary' : 'text-secondary group-hover:text-foreground' }}"></i>
+                            <span class="text-sm font-medium transition-all duration-300 {{ request()->routeIs('classes.teachers.*') ? 'font-semibold text-primary' : 'text-secondary group-hover:text-foreground' }}">Daftar Pendidik</span>
                         </div>
                     </div>
                 </a>
-                <a href="#" class="group cursor-pointer">
-                    <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('rombel.teachers.*') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
+                <a href="{{ route('classes.classes.index') }}" class="group cursor-pointer">
+                    <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('classes.classes.*') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
                         <div class="flex items-center gap-3">
-                            <i data-lucide="user-round-check"
-                                class="size-5 transition-all duration-300 {{ request()->routeIs('rombel.teachers.*') ? 'text-primary' : 'text-secondary group-hover:text-foreground' }}"></i>
-                            <span class="text-sm font-medium transition-all duration-300 {{ request()->routeIs('rombel.teachers.*') ? 'font-semibold text-primary' : 'text-secondary group-hover:text-foreground' }}">Daftar Pendidik</span>
+                            <i data-lucide="users"
+                                class="size-5 transition-all duration-300 {{ request()->routeIs('classes.classes.*') ? 'text-primary' : 'text-secondary group-hover:text-foreground' }}"></i>
+                            <span class="text-sm font-medium transition-all duration-300 {{ request()->routeIs('classes.classes.*') ? 'font-semibold text-primary' : 'text-secondary group-hover:text-foreground' }}">Daftar Rombel</span>
                         </div>
                     </div>
                 </a>
             </div>
         </div>
+
         <div x-data="{ open: {{ request()->routeIs('rapor.input.*') ? 'true' : 'false' }} }" class="mt-4 flex flex-col gap-1">
             <button @click="open = !open"
                 class="mb-2 flex w-full cursor-pointer items-center justify-between px-3 text-sm font-bold text-foreground focus:outline-none">
@@ -228,7 +230,6 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
             </button>
             <div x-show="open" x-collapse class="flex flex-col gap-1">
                 @if (($raporRole ?? '') === 'superadmin')
-                {{-- Daftar Pengguna (route dimatikan sementara ke #) --}}
                 <a href="#" class="group cursor-pointer">
                     <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('users.*') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
                         <div class="flex items-center gap-3">
@@ -241,7 +242,6 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
                     </div>
                 </a>
                 @endif
-                {{-- Profil Saya (route dimatikan sementara ke #) --}}
                 <a href="#" class="group cursor-pointer">
                     <div class="flex items-center justify-between rounded-xl p-3 transition-all duration-300 {{ request()->routeIs('profile.*') ? 'bg-primary/10 hover:bg-primary/20' : 'hover:bg-muted' }}">
                         <div class="flex items-center gap-3">

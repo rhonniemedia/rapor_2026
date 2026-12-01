@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\ReadOnlyModel;
 use App\Models\Rapor\ClassGroupCurriculum;
+use App\Models\Rapor\TeachingAssignment;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -59,6 +60,38 @@ class ClassGroup extends Model
         return $this->hasOne(ClassGroupCurriculum::class, 'class_group_id');
     }
 
+    public function teachingAssignments(): HasMany
+    {
+        return $this->hasMany(TeachingAssignment::class, 'class_group_id');
+    }
+
+    public function paginateActiveStudents(
+        string $search,
+        int $page,
+        int $perPage,
+        string $path,
+        array $appends = []
+    ): LengthAwarePaginator {
+        $term = trim($search);
+
+        return $this->activeClassGroupStudents()
+            ->with(['student.vault'])
+            ->when($term !== '', function (Builder $q) use ($term) {
+                $q->whereHas('student', function (Builder $s) use ($term) {
+                    $s->where('name', 'like', "%{$term}%")
+                        ->orWhere('nis', 'like', "%{$term}%");
+                });
+            })
+            ->orderBy(
+                Student::select('name')
+                    ->whereColumn('acd_students.id', 'acd_class_group_students.student_id')
+                    ->limit(1)
+            )
+            ->paginate($perPage, ['*'], 'student_page', max(1, $page))
+            ->withPath($path)
+            ->appends(array_filter($appends, fn($v) => $v !== null && $v !== ''));
+    }
+
     public function getDisplayNameAttribute(): string
     {
         if (filled($this->name)) {
@@ -79,17 +112,7 @@ class ClassGroup extends Model
 
     public function getHomeroomTeacherNipAttribute(): string
     {
-        $encrypted = $this->homeroomTeacher?->vault?->nip_encrypted ?? null;
-
-        if (blank($encrypted)) {
-            return '-';
-        }
-
-        try {
-            return (string) Crypt::decryptString($encrypted);
-        } catch (Throwable) {
-            return '-';
-        }
+        return $this->homeroomTeacher?->vault?->nip_encrypted ?: '-';
     }
 
     public function scopeSearch(Builder $query, ?string $term): Builder

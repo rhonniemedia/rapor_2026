@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\ReadOnlyModel;
+use App\Models\Rapor\ReligionTeacher;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -17,6 +18,11 @@ class Data extends Model
     public function vault(): HasOne
     {
         return $this->hasOne(DataVault::class, 'staff_id');
+    }
+
+    public function religionTeacher(): HasOne
+    {
+        return $this->hasOne(ReligionTeacher::class, 'staff_id');
     }
 
     /** Example: Budi Santoso, S.Pd., M.Kom. */

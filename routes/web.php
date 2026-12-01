@@ -10,6 +10,9 @@ use App\Http\Controllers\Academics\Subjects\SubjectController;
 use App\Http\Controllers\Academics\Subjects\SubjectGroupController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Classes\Classes\ClassGroupController;
+use App\Http\Controllers\Classes\Classes\ClassGroupStudentController;
+use App\Http\Controllers\Classes\Classes\ClassGroupTeacherController;
+use App\Http\Controllers\Classes\Teachers\ReligionTeacherController;
 use App\Http\Controllers\Home\HomeController;
 use App\Http\Controllers\Settings\AcademicPeriodController;
 use App\Http\Middleware\AuthorizeAppAccess;
@@ -151,15 +154,40 @@ Route::middleware(['auth', AuthorizeAppAccess::class, ShareAcademicPeriod::class
         });
     });
 
+    /*
+    |----------------------------------------------------------------------
+    | Rombongan Belajar & Pendidik (classes.*)
+    |----------------------------------------------------------------------
+    */
     Route::prefix('classes')->name('classes.')->group(function () {
+
         // 1. Sub-menu: Daftar Rombongan Belajar (classes.classes.*)
         Route::prefix('classes')->name('classes.')->group(function () {
             Route::get('/', [ClassGroupController::class, 'index'])->name('index');
+            Route::get('/{classGroup}', [ClassGroupController::class, 'show'])->name('show');
+
+            // Tab 1: Peserta Didik Aktif
+            Route::get('/{classGroup}/students', [ClassGroupStudentController::class, 'index'])->name('students.index');
+
+            // Tab 2: Penugasan Guru Mengajar
+            Route::prefix('{classGroup}/teachers')->name('teachers.')->controller(ClassGroupTeacherController::class)->group(function () {
+                Route::get('/create', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/{teachingAssignment}/edit', 'edit')->name('edit');
+                Route::put('/{teachingAssignment}', 'update')->name('update');
+                Route::get('/{teachingAssignment}/delete', 'confirmDelete')->name('confirm-delete');
+                Route::delete('/{teachingAssignment}', 'destroy')->name('destroy');
+            });
         });
 
-        // 2. Sub-menu: Guru Mengajar / Penugasan Guru (classes.teachers.*)
-        Route::prefix('teachers')->name('teachers.')->group(function () {
-            // Route::get('/', [TeachingAssignmentController::class, 'index'])->name('index');
+        // 2. Sub-menu: Daftar Pendidik / Penetapan Guru Agama (classes.teachers.*)
+        Route::prefix('teachers')->name('teachers.')->controller(ReligionTeacherController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/create', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::patch('/{staff}/toggle-religion', 'toggleReligion')->name('toggle-religion');
+            Route::get('/{religionTeacher}/delete', 'confirmDelete')->name('confirm-delete');
+            Route::delete('/{religionTeacher}', 'destroy')->name('destroy');
         });
     });
 });

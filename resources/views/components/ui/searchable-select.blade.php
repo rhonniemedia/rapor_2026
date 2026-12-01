@@ -3,18 +3,18 @@
 'options' => [],
 'value' => '',
 'placeholder' => '-- Pilih --',
+'required' => false,
 ])
 
 @php
 $inputClass = 'w-full bg-white border border-border rounded-xl px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:border-primary transition-colors';
-$errorClass = 'border-error ring-1 ring-error/30';
-$hasError = $errors->has($name);
+$errorClass = 'border-error ring-1 ring-error/30';$hasError = $errors->has($name);
 @endphp
 
 <div x-data="{
         openDropdown: false,
         search: '',
-        selectedId: '{{ old($name, $value) }}',
+        selectedId: '{{ old($name,$value) }}',
         selectedLabel: '',
         options: @js($options), 
         dropdownStyle: '',
@@ -107,9 +107,9 @@ $hasError = $errors->has($name);
     }"
     class="relative w-full"
     {{-- Mengganti @click.outside karena elemennya sekarang dilempar ke body --}}
-    @click.window="if (openDropdown && !$el.contains($event.target) && $refs.dropdownList && !$refs.dropdownList.contains($event.target)) close()"
+    @click.window="if (openDropdown && !$el.contains($event.target) &&$refs.dropdownList && !$refs.dropdownList.contains($event.target)) close()"
     @reset-filters.window="selectedId = ''; selectedLabel = ''; search = ''"
-    @update-options.window="if ($event.detail.name === '{{ $name }}') { options = $event.detail.options; selectedId = ''; selectedLabel = ''; search = ''; }">
+    @update-options.window="if ($event.detail.name === '{{ $name }}') { options =$event.detail.options; selectedId = ''; selectedLabel = ''; search = ''; }">
 
     <!-- Input Tersembunyi -->
     <input type="hidden" name="{{ $name }}" x-model="selectedId" x-ref="hiddenInput">
@@ -127,7 +127,7 @@ $hasError = $errors->has($name);
             placeholder="{{ $placeholder }}"
             class="{{ $inputClass }} {{ $hasError ? $errorClass : '' }} pr-10"
             autocomplete="off"
-            required>
+            @if ($required) required @endif>
 
         <div class="absolute inset-y-0 right-0 flex items-center px-3.5 pointer-events-none">
             <span class="flex transition-transform duration-200" :class="openDropdown ? 'rotate-180' : ''">
