@@ -18,12 +18,13 @@ class ExtracurricularOutcome extends Model
 
     protected $guarded = ['id'];
 
-    public const PREDICATES = ['A', 'B', 'C'];
+    public const PREDICATES = ['A', 'B', 'C', 'D'];
 
     public const PREDICATE_LABELS = [
         'A' => 'Sangat Aktif',
         'B' => 'Aktif',
         'C' => 'Cukup Aktif',
+        'D' => 'Kurang Aktif',
     ];
 
     protected function casts(): array
@@ -68,7 +69,7 @@ class ExtracurricularOutcome extends Model
     }
 
     /**
-     * Mengambil grup ekstrakurikuler yang dipaginasi secara utuh (masing-masing memuat A, B, C + pembina semester aktif).
+     * Mengambil grup ekstrakurikuler yang dipaginasi secara utuh (masing-masing memuat A, B, C, D + pembina semester aktif).
      */
     public static function paginateGroupedForTab(
         ?string $semesterId,

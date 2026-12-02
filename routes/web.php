@@ -8,6 +8,11 @@ use App\Http\Controllers\Academics\Relations\CurriculumController;
 use App\Http\Controllers\Academics\Subjects\CurriculumSubjectController;
 use App\Http\Controllers\Academics\Subjects\SubjectController;
 use App\Http\Controllers\Academics\Subjects\SubjectGroupController;
+use App\Http\Controllers\Assessment\Activities\ExtracurricularAssessmentController;
+use App\Http\Controllers\Assessment\Attendance\AttendanceAssessmentController;
+use App\Http\Controllers\Assessment\Cocurricular\CocurricularAssessmentController;
+use App\Http\Controllers\Assessment\Grades\GradeAssessmentController;
+use App\Http\Controllers\Assessment\Remarks\HomeroomNoteAssessmentController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Classes\Classes\ClassGroupController;
 use App\Http\Controllers\Classes\Classes\ClassGroupStudentController;
@@ -188,6 +193,46 @@ Route::middleware(['auth', AuthorizeAppAccess::class, ShareAcademicPeriod::class
             Route::patch('/{staff}/toggle-religion', 'toggleReligion')->name('toggle-religion');
             Route::get('/{religionTeacher}/delete', 'confirmDelete')->name('confirm-delete');
             Route::delete('/{religionTeacher}', 'destroy')->name('destroy');
+        });
+    });
+
+    Route::prefix('assessment')->name('assessment.')->group(function () {
+        Route::prefix('grades')->name('grades.')->controller(GradeAssessmentController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/save', 'save')->name('save');
+            Route::post('/generate-outcomes', 'generateOutcomes')->name('generate-outcomes');
+            Route::get('/{score}/confirm-delete', 'confirmDelete')->name('confirm-delete');
+            Route::delete('/{score}', 'destroy')->name('destroy');
+        });
+
+        Route::prefix('cocurricular')->name('cocurricular.')->controller(CocurricularAssessmentController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/save', 'save')->name('save');
+            Route::post('/generate-outcomes', 'generateOutcomes')->name('generate-outcomes');
+            Route::get('/{cocurricular}/confirm-delete', 'confirmDelete')->name('confirm-delete');
+            Route::delete('/{cocurricular}', 'destroy')->name('destroy');
+        });
+
+        Route::prefix('attendance')->name('attendance.')->controller(AttendanceAssessmentController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/save', 'save')->name('save');
+            Route::get('/{attendance}/confirm-delete', 'confirmDelete')->name('confirm-delete');
+            Route::delete('/{attendance}', 'destroy')->name('destroy');
+        });
+
+        Route::prefix('remarks')->name('remarks.')->controller(HomeroomNoteAssessmentController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/save', 'save')->name('save');
+            Route::get('/{homeroomNote}/confirm-delete', 'confirmDelete')->name('confirm-delete');
+            Route::delete('/{homeroomNote}', 'destroy')->name('destroy');
+        });
+
+        Route::prefix('activities')->name('activities.')->controller(ExtracurricularAssessmentController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/save', 'save')->name('save');
+            Route::post('/generate-descriptions', 'generateDescriptions')->name('generate-descriptions');
+            Route::get('/{member}/confirm-delete', 'confirmDelete')->name('confirm-delete');
+            Route::delete('/{member}', 'destroy')->name('destroy');
         });
     });
 });

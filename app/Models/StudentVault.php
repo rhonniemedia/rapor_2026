@@ -16,9 +16,10 @@ class StudentVault extends Model
     protected function casts(): array
     {
         return [
-            'pob_encrypted'  => 'encrypted',
-            'dob_encrypted'  => 'encrypted',
-            'nisn_encrypted' => 'encrypted',
+            'pob_encrypted'      => 'encrypted',
+            'dob_encrypted'      => 'encrypted',
+            'nisn_encrypted'     => 'encrypted',
+            'religion_encrypted' => 'encrypted',
         ];
     }
 

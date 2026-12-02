@@ -36,13 +36,13 @@ $menus = [
 ],
 ],
 [
-'label' => 'Pengisian Rapor', 'icon' => 'pencil-line', 'match' => ['rapor.input.*'],
+'label' => 'Pengisian Rapor', 'icon' => 'pencil-line', 'match' => ['assessment.*'],
 'items' => [
-['label' => 'Nilai Akhir', 'icon' => 'clipboard-list', 'href' => '#', 'match' => 'rapor.input.grades.*'],
-['label' => 'Kokurikuler', 'icon' => 'notebook-pen', 'href' => '#', 'match' => 'rapor.input.cocurricular.*'],
-['label' => 'Kehadiran', 'icon' => 'calendar-check', 'href' => '#', 'match' => 'rapor.input.attendance.*'],
-['label' => 'Catatan Wali Kelas', 'icon' => 'message-square-text', 'href' => '#', 'match' => 'rapor.input.homeroom-notes.*'],
-['label' => 'Ekstrakurikuler', 'icon' => 'medal', 'href' => '#', 'match' => 'rapor.input.extracurricular.*'],
+['label' => 'Nilai Akhir', 'icon' => 'clipboard-list', 'href' => route('assessment.grades.index'), 'match' => 'assessment.grades.*'],
+['label' => 'Kokurikuler', 'icon' => 'notebook-pen', 'href' => route('assessment.cocurricular.index'), 'match' => 'assessment.cocurricular.*'],
+['label' => 'Kehadiran', 'icon' => 'calendar-check', 'href' => route('assessment.attendance.index'), 'match' => 'assessment.attendance.*'],
+['label' => 'Catatan Wali Kelas', 'icon' => 'message-square-text', 'href' => route('assessment.remarks.index'), 'match' => 'assessment.remarks.*'],
+['label' => 'Ekstrakurikuler', 'icon' => 'medal', 'href' => route('assessment.activities.index'), 'match' => 'assessment.activities.*'],
 ],
 ],
 [
