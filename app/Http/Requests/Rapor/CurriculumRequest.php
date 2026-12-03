@@ -7,11 +7,15 @@ use App\Models\Rapor\Curriculum;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ViewErrorBag;
 use Illuminate\Validation\Rule;
 
 class CurriculumRequest extends FormRequest
 {
+    /** Tingkat yang bisa dipetakan ke kurikulum. */
+    public const GRADES = [10, 11, 12];
+
     public function authorize(): bool
     {
         return true; // sesuaikan dengan policy / permission proyekmu
@@ -28,6 +32,7 @@ class CurriculumRequest extends FormRequest
             // Tanpa checkbox tercentang browser tidak mengirim field sama sekali;
             // paksa jadi array agar aturan "required|array|min:1" memberi pesan yang benar.
             'academic_year_ids' => array_values((array) $this->input('academic_year_ids', [])),
+            'year_grades' => (array) $this->input('year_grades', []),
         ]);
     }
 
@@ -43,7 +48,51 @@ class CurriculumRequest extends FormRequest
             'status' => ['required', Rule::in([Curriculum::STATUS_ACTIVE, Curriculum::STATUS_ARCHIVED])],
             'academic_year_ids' => ['required', 'array', 'min:1'],
             'academic_year_ids.*' => ['string', 'distinct', Rule::exists('core_academic_years', 'id')],
+            // year_grades[<id tahun ajaran>][] = tingkat yang memakai kurikulum ini (opsional)
+            'year_grades' => ['nullable', 'array'],
+            'year_grades.*' => ['nullable', 'array'],
+            'year_grades.*.*' => ['integer', Rule::in(self::GRADES)],
         ];
+    }
+
+    /** Satu tingkat di satu tahun ajaran hanya boleh dipakai SATU kurikulum. */
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $v) {
+            if ($v->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $bound = $this->route('curriculum');
+            $curriculumId = $bound instanceof Curriculum ? $bound->id : null;
+            $yearIds = (array) $this->input('academic_year_ids', []);
+
+            foreach ((array) $this->input('year_grades', []) as $yearId => $grades) {
+                $grades = array_values(array_unique(array_map('intval', (array) $grades)));
+
+                if (! in_array((string) $yearId, $yearIds, true) || $grades === []) {
+                    continue;
+                }
+
+                $conflicts = DB::table('rapor_academic_year_curriculum_grades as g')
+                    ->join('rapor_academic_year_curricula as ayc', 'ayc.id', '=', 'g.academic_year_curriculum_id')
+                    ->join('rapor_curricula as c', 'c.id', '=', 'ayc.curriculum_id')
+                    ->where('g.academic_year_id', $yearId)
+                    ->whereIn('g.grade_level', $grades)
+                    ->when($curriculumId, fn ($q) => $q->where('ayc.curriculum_id', '!=', $curriculumId))
+                    ->get(['g.grade_level', 'c.name']);
+
+                if ($conflicts->isEmpty()) {
+                    continue;
+                }
+
+                $yearName = DB::table('core_academic_years')->where('id', $yearId)->value('name');
+
+                foreach ($conflicts as $c) {
+                    $v->errors()->add('year_grades', "Tingkat {$c->grade_level} di {$yearName} sudah dipakai kurikulum {$c->name}.");
+                }
+            }
+        });
     }
 
     public function attributes(): array
@@ -55,6 +104,8 @@ class CurriculumRequest extends FormRequest
             'status' => 'status',
             'academic_year_ids' => 'tahun ajaran',
             'academic_year_ids.*' => 'tahun ajaran',
+            'year_grades' => 'tingkat',
+            'year_grades.*.*' => 'tingkat',
         ];
     }
 
@@ -72,6 +123,7 @@ class CurriculumRequest extends FormRequest
             'academic_year_ids.min' => 'Pilih minimal satu tahun ajaran.',
             'academic_year_ids.*.distinct' => 'Tahun ajaran tidak boleh dipilih dua kali.',
             'academic_year_ids.*.exists' => 'Tahun ajaran yang dipilih tidak ditemukan.',
+            'year_grades.*.*.in' => 'Tingkat harus 10, 11, atau 12.',
         ];
     }
 
@@ -101,6 +153,9 @@ class CurriculumRequest extends FormRequest
                     'academicYearChoices' => CoreAcademicYear::orderByDesc('start_date')->get(['id', 'name', 'status']),
                     // Pertahankan centang yang sudah dipilih user saat validasi gagal
                     'selectedYearIds' => array_values(array_filter((array) $this->input('academic_year_ids', []), 'is_string')),
+                    'selectedGrades' => collect((array) $this->input('year_grades', []))
+                        ->map(fn ($g) => array_map('intval', (array) $g))
+                        ->all(),
                     'errors' => $errors,
                 ])
                 ->withHeaders(['HX-Retarget' => '#modal-container', 'HX-Reswap' => 'innerHTML'])

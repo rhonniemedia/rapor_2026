@@ -495,15 +495,15 @@ class GradeAssessmentController extends Controller
 
     protected function eligibleStudents(ClassGroup $classGroup, Subject $subject): Collection
     {
-        $students = Student::query()
-            ->with('vault')
-            ->select('acd_students.*')
-            ->join('acd_class_group_students', 'acd_class_group_students.student_id', '=', 'acd_students.id')
-            ->where('acd_class_group_students.class_group_id', $classGroup->id)
-            ->whereNull('acd_class_group_students.exit_date')
-            ->where('acd_students.status', 'active')
-            ->orderBy('acd_students.name')
-            ->get();
+        // Anggota rombel mengikuti aturan tunggal di ClassGroup::activeClassGroupStudents() (sama dengan modul
+        // Rombel): semester aktif -> exit_date kosong; semester lampau -> siswa berstatus active/graduated.
+        $students = $classGroup->activeClassGroupStudents()
+            ->with('student.vault')
+            ->get()
+            ->pluck('student')
+            ->filter()
+            ->sortBy(fn(Student $s) => mb_strtolower((string) $s->name))
+            ->values();
 
         if ($subject->is_religion_subject && filled($subject->religion)) {
             $targetReligion = mb_strtolower(trim((string) $subject->religion));

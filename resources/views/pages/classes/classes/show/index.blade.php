@@ -5,8 +5,11 @@
 @section('page_subtitle', $classGroup->display_name)
 
 @php
-$curriculumCode = $classGroup->classGroupCurriculum?->academicYearCurriculum?->curriculum?->code ?? '-';
-$curriculumName = $classGroup->classGroupCurriculum?->academicYearCurriculum?->curriculum?->name ?? 'Belum ditetapkan';
+// Kurikulum efektif dihitung di controller (pilihan eksplisit rombel, atau pemetaan tingkat di tahun ajaran).
+$effectiveCurriculum = $effectiveCurriculum ?? $classGroup->effectiveAcademicYearCurriculum()?->curriculum;
+$curriculumCode = $effectiveCurriculum?->code ?? '-';
+$curriculumName = $effectiveCurriculum?->name ?? 'Belum ditetapkan';
+$structureSubjectCount = $structureSubjectCount ?? null;
 $teacher = $classGroup->homeroomTeacher;
 $teacherName = $teacher?->name_with_title ?: ($teacher?->name ?? 'Belum Ditentukan');
 @endphp
@@ -222,16 +225,29 @@ $teacherName = $teacher?->name_with_title ?: ($teacher?->name ?? 'Belum Ditentuk
                     </div>
 
                     <button type="button"
+                        @disabled($structureSubjectCount === 0)
                         hx-get="{{ route('classes.classes.teachers.create', $classGroup->id) }}"
                         hx-target="#modal-container"
                         hx-select="unset"
                         hx-swap="innerHTML"
-                        class="inline-flex items-center justify-center gap-2 h-10 sm:h-11 px-4 rounded-xl bg-primary text-white font-semibold text-xs sm:text-sm hover:bg-primary/90 shadow-sm shadow-primary/30 transition-all cursor-pointer whitespace-nowrap">
+                        class="inline-flex items-center justify-center gap-2 h-10 sm:h-11 px-4 rounded-xl bg-primary text-white font-semibold text-xs sm:text-sm hover:bg-primary/90 shadow-sm shadow-primary/30 transition-all cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">
                         <i data-lucide="plus" class="size-4 shrink-0"></i>
                         <span>Tambah Penugasan</span>
                     </button>
                 </div>
             </div>
+
+            @if ($structureSubjectCount === 0)
+            <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs sm:text-sm text-amber-800 leading-relaxed">
+                @if ($effectiveCurriculum)
+                Struktur kurikulum <b>{{ $effectiveCurriculum->name }}</b> untuk tingkat {{ $classGroup->grade_level }} pada semester ini belum diatur,
+                sehingga penugasan guru belum bisa ditambahkan. Atur dulu mata pelajaran pada struktur kurikulum.
+                @else
+                Kurikulum untuk rombel ini belum ditetapkan, sehingga penugasan guru belum bisa ditambahkan.
+                Pasang kurikulum ke tahun ajaran ini dan pilih tingkat {{ $classGroup->grade_level }} pada pengaturan kurikulum.
+                @endif
+            </div>
+            @endif
 
             @include('pages.classes.classes.show.partials._teacher', compact('classGroup', 'teachingAssignments', 'teacherListUrl'))
         </div>

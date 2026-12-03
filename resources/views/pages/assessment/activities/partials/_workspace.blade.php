@@ -82,70 +82,85 @@
         @php
         $cgName = $selectedClassGroup->name
         ?: trim('Kelas ' . $selectedClassGroup->grade_level . ' ' . ($selectedClassGroup->concentration?->alias ?? '') . ' ' . $selectedClassGroup->group_number);
-        $curriculumName = $selectedClassGroup->classGroupCurriculum?->academicYearCurriculum?->curriculum?->name ?? '-';
+
+        $resolvedCurriculum = $effectiveCurriculum ?? $selectedClassGroup->effectiveAcademicYearCurriculum()?->curriculum;
+        $curriculumName = $resolvedCurriculum?->name ?? '-';
+        $curriculumCode = $resolvedCurriculum?->code ?? null;
+
         $concentrationName = $selectedClassGroup->concentration?->name ?? 'Belum Ada';
         $homeroomName = $selectedClassGroup->homeroomTeacher?->name_with_title
         ?: ($selectedClassGroup->homeroomTeacher?->name ?? 'Belum Ada');
         @endphp
 
         <div class="mt-5 pt-5 border-t border-border grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-            <div class="flex items-center gap-3 rounded-xl border border-border bg-slate-50/60 p-3">
+            {{-- Kartu 1: Kurikulum --}}
+            <div class="flex items-center gap-3 rounded-xl border border-border bg-slate-50/60 p-3 min-w-0">
                 <div class="size-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                     <i data-lucide="book-marked" class="size-4"></i>
                 </div>
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <p class="text-[11px] font-medium text-secondary">Kurikulum</p>
-                    <p class="truncate text-xs sm:text-sm font-semibold text-foreground">{{ $curriculumName }}</p>
+                    <p class="truncate text-xs sm:text-sm font-semibold text-foreground" title="{{ $curriculumName }}">
+                        {{ $curriculumName }}
+                    </p>
+                    @if (filled($curriculumCode))
+                    <p class="truncate text-[11px] text-secondary">Kode: {{ $curriculumCode }}</p>
+                    @endif
                 </div>
             </div>
 
-            <div class="flex items-center gap-3 rounded-xl border border-border bg-slate-50/60 p-3">
+            {{-- Kartu 2: Rombel --}}
+            <div class="flex items-center gap-3 rounded-xl border border-border bg-slate-50/60 p-3 min-w-0">
                 <div class="size-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                     <i data-lucide="users" class="size-4"></i>
                 </div>
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <p class="text-[11px] font-medium text-secondary">Rombel</p>
-                    <p class="truncate text-xs sm:text-sm font-semibold text-foreground">{{ $cgName }}</p>
+                    <p class="truncate text-xs sm:text-sm font-semibold text-foreground" title="{{ $cgName }}">{{ $cgName }}</p>
                 </div>
             </div>
 
-            <div class="flex items-center gap-3 rounded-xl border border-border bg-slate-50/60 p-3">
+            {{-- Kartu 3: Jurusan --}}
+            <div class="flex items-center gap-3 rounded-xl border border-border bg-slate-50/60 p-3 min-w-0">
                 <div class="size-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                     <i data-lucide="award" class="size-4"></i>
                 </div>
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <p class="text-[11px] font-medium text-secondary">Jurusan</p>
                     <p class="truncate text-xs sm:text-sm font-semibold text-foreground" title="{{ $concentrationName }}">{{ $concentrationName }}</p>
                 </div>
             </div>
 
-            <div class="flex items-center gap-3 rounded-xl border border-border bg-slate-50/60 p-3">
+            {{-- Kartu 4: Wali Kelas --}}
+            <div class="flex items-center gap-3 rounded-xl border border-border bg-slate-50/60 p-3 min-w-0">
                 <div class="size-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                     <i data-lucide="user-check" class="size-4"></i>
                 </div>
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <p class="text-[11px] font-medium text-secondary">Wali Kelas</p>
-                    <p class="truncate text-xs sm:text-sm font-semibold text-foreground">{{ $homeroomName }}</p>
+                    <p class="truncate text-xs sm:text-sm font-semibold text-foreground" title="{{ $homeroomName }}">{{ $homeroomName }}</p>
                 </div>
             </div>
 
-            <div class="flex items-center gap-3 rounded-xl border border-border bg-slate-50/60 p-3">
+            {{-- Kartu 5: Ekstrakurikuler --}}
+            <div class="flex items-center gap-3 rounded-xl border border-border bg-slate-50/60 p-3 min-w-0">
                 <div class="size-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                     <i data-lucide="medal" class="size-4"></i>
                 </div>
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <p class="text-[11px] font-medium text-secondary">Ekstrakurikuler</p>
-                    <p class="truncate text-xs sm:text-sm font-semibold text-foreground">{{ $selectedExtracurricular->name }}</p>
+                    <p class="truncate text-xs sm:text-sm font-semibold text-foreground" title="{{ $selectedExtracurricular->name }}">{{ $selectedExtracurricular->name }}</p>
                 </div>
             </div>
 
-            <div class="flex items-center gap-3 rounded-xl border border-border bg-slate-50/60 p-3">
+            {{-- Kartu 6: Pembina --}}
+            <div class="flex items-center gap-3 rounded-xl border border-border bg-slate-50/60 p-3 min-w-0">
                 <div class="size-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
                     <i data-lucide="user-star" class="size-4"></i>
                 </div>
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <p class="text-[11px] font-medium text-secondary">Pembina</p>
-                    <p class="truncate text-xs sm:text-sm font-semibold text-foreground">{{ $supervisorName }}</p>
+                    <p class="truncate text-xs sm:text-sm font-semibold text-foreground" title="{{ $supervisorName }}">{{ $supervisorName }}</p>
                 </div>
             </div>
         </div>

@@ -293,6 +293,7 @@ class ExtracurricularAssessmentController extends Controller
 
         $classGroups = collect();
         $selectedClassGroup = null;
+        $effectiveCurriculum = null;
         $extracurriculars = collect();
         $selectedExtracurricular = null;
         $supervisorName = null;
@@ -317,6 +318,8 @@ class ExtracurricularAssessmentController extends Controller
             }
 
             if ($selectedClassGroup) {
+                $effectiveCurriculum = $selectedClassGroup->effectiveAcademicYearCurriculum()?->curriculum;
+
                 $extracurriculars = Extracurricular::query()
                     ->with(['supervisors' => fn($q) => $q->where('semester_id', $semester->id)->with('staff')])
                     ->where('status', Extracurricular::STATUS_ACTIVE)
@@ -382,6 +385,7 @@ class ExtracurricularAssessmentController extends Controller
             'classGroups'                => $classGroups,
             'selectedClassGroupId'       => $selectedClassGroupId,
             'selectedClassGroup'         => $selectedClassGroup,
+            'effectiveCurriculum'        => $effectiveCurriculum,
             'extracurriculars'            => $extracurriculars,
             'selectedExtracurricularId' => $selectedExtracurricularId,
             'selectedExtracurricular'   => $selectedExtracurricular,
@@ -395,7 +399,12 @@ class ExtracurricularAssessmentController extends Controller
     protected function authorizedClassGroups(string $semesterId, bool $isAdmin, ?string $staffId): Collection
     {
         $query = ClassGroup::query()
-            ->with(['concentration', 'homeroomTeacher', 'classGroupCurriculum.academicYearCurriculum.curriculum'])
+            ->with([
+                'semester.academicYear',
+                'concentration',
+                'homeroomTeacher',
+                'classGroupCurriculum.academicYearCurriculum.curriculum',
+            ])
             ->where('semester_id', $semesterId);
 
         if (! $isAdmin) {
@@ -442,20 +451,17 @@ class ExtracurricularAssessmentController extends Controller
             return null;
         }
 
-        $candidateIds = ClassGroup::query()
-            ->select('acd_class_groups.id')
-            ->join('acd_class_group_students', 'acd_class_group_students.class_group_id', '=', 'acd_class_groups.id')
-            ->where('acd_class_groups.semester_id', $semesterId)
-            ->where('acd_class_group_students.student_id', $studentId)
-            ->whereNull('acd_class_group_students.exit_date')
-            ->pluck('acd_class_groups.id');
+        $candidateClassGroups = ClassGroup::query()
+            ->where('semester_id', $semesterId)
+            ->whereHas('activeClassGroupStudents', fn(Builder $q) => $q->where('student_id', $studentId))
+            ->get();
 
-        if ($preferredClassGroupId !== '' && $candidateIds->contains($preferredClassGroupId)) {
+        if ($preferredClassGroupId !== '' && $candidateClassGroups->contains('id', $preferredClassGroupId)) {
             return $this->resolveAuthorizedClassGroup($user, $semesterId, $preferredClassGroupId);
         }
 
-        foreach ($candidateIds as $cgId) {
-            $resolved = $this->resolveAuthorizedClassGroup($user, $semesterId, $cgId);
+        foreach ($candidateClassGroups as $candidate) {
+            $resolved = $this->resolveAuthorizedClassGroup($user, $semesterId, $candidate->id);
             if ($resolved) {
                 return $resolved;
             }
@@ -479,15 +485,15 @@ class ExtracurricularAssessmentController extends Controller
 
     protected function eligibleStudents(ClassGroup $classGroup): Collection
     {
-        return Student::query()
-            ->with('vault')
-            ->select('acd_students.*')
-            ->join('acd_class_group_students', 'acd_class_group_students.student_id', '=', 'acd_students.id')
-            ->where('acd_class_group_students.class_group_id', $classGroup->id)
-            ->whereNull('acd_class_group_students.exit_date')
-            ->where('acd_students.status', 'active')
-            ->orderBy('acd_students.name')
-            ->get();
+        // Anggota rombel mengikuti aturan tunggal di ClassGroup::activeClassGroupStudents() (sama dengan modul
+        // Rombel): semester aktif -> exit_date kosong; semester lampau -> siswa berstatus active/graduated.
+        return $classGroup->activeClassGroupStudents()
+            ->with('student.vault')
+            ->get()
+            ->pluck('student')
+            ->filter()
+            ->sortBy(fn(Student $s) => mb_strtolower((string) $s->name))
+            ->values();
     }
 
     protected function getTemplatesForContext(string $semesterId, string $extracurricularId): Collection

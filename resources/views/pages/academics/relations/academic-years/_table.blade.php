@@ -1,3 +1,13 @@
+{{--
+    File: resources/views/pages/academics/relations/academic-years/_table.blade.php
+    Tabel Tahun Ajaran (DATA ASLI, hanya baca).
+
+    Variabel: $academicYears (LengthAwarePaginator<App\Models\Core\AcademicYear>) dari
+    AcademicYear::forList()->paginate(..., ['*'], 'ay_page'). Tombol Edit/Hapus sengaja dinonaktifkan (fitur dikelola di tempat lain).
+
+    Kolom desktop: Tahun Ajaran (30%) | Status (30%) | Kurikulum (30%) | Aksi (10%).
+    Maksimal 2 baris per sel. Kurikulum: baris 1 = chip (maks 2 + "+N"), baris 2 = kelas | siswa.
+--}}
 @php
 $academicYears = $academicYears ?? collect();
 $emptyText = request('ay_search') ? 'Tidak ada tahun ajaran yang cocok.' : 'Belum ada tahun ajaran.';

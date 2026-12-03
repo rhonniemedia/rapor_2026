@@ -9,11 +9,15 @@ use App\Models\Rapor\Curriculum;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class CurriculumController extends Controller
 {
     private const VIEW = 'pages.academics.relations';
     private const PER_PAGE = 10;
+
+    /** Field form yang bukan kolom tabel rapor_curricula. */
+    private const NON_COLUMN_FIELDS = ['academic_year_ids', 'year_grades'];
 
     /* ------------------------------------------------------------------ */
     /*  Halaman daftar                                                    */
@@ -51,6 +55,7 @@ class CurriculumController extends Controller
             'academicYearChoices' => $choices,
             // Default: tahun ajaran yang sedang aktif sudah tercentang.
             'selectedYearIds' => $choices->where('status', 'active')->pluck('id')->all(),
+            'selectedGrades' => [],
         ]);
     }
 
@@ -61,6 +66,7 @@ class CurriculumController extends Controller
             'statusOptions' => Curriculum::statusOptions(),
             'academicYearChoices' => $this->academicYearChoices(),
             'selectedYearIds' => $curriculum->academicYearCurricula()->pluck('academic_year_id')->all(),
+            'selectedGrades' => $this->gradesOf($curriculum),
         ]);
     }
 
@@ -79,8 +85,8 @@ class CurriculumController extends Controller
     public function store(CurriculumRequest $request)
     {
         DB::transaction(function () use ($request) {
-            $curriculum = Curriculum::create($request->safe()->except('academic_year_ids'));
-            $this->syncAcademicYears($curriculum, $request->validated('academic_year_ids'));
+            $curriculum = Curriculum::create($request->safe()->except(self::NON_COLUMN_FIELDS));
+            $this->syncAcademicYears($curriculum, $request->validated('academic_year_ids'), $this->gradesFromRequest($request));
         });
 
         return $this->tableResponse($request, $this->notify('Kurikulum berhasil ditambahkan.'));
@@ -104,8 +110,8 @@ class CurriculumController extends Controller
         }
 
         DB::transaction(function () use ($request, $curriculum, $yearIds) {
-            $curriculum->update($request->safe()->except('academic_year_ids'));
-            $this->syncAcademicYears($curriculum, $yearIds);
+            $curriculum->update($request->safe()->except(self::NON_COLUMN_FIELDS));
+            $this->syncAcademicYears($curriculum, $yearIds, $this->gradesFromRequest($request));
         });
 
         return $this->tableResponse($request, $this->notify('Kurikulum berhasil diperbarui.'));
@@ -137,22 +143,80 @@ class CurriculumController extends Controller
         return CoreAcademicYear::orderByDesc('start_date')->get(['id', 'name', 'status']);
     }
 
-    /** Samakan pivot dengan pilihan form: hapus yang tidak dipilih, tambah yang baru. */
-    private function syncAcademicYears(Curriculum $curriculum, array $yearIds): void
+    /** [id tahun ajaran => [tingkat, ...]] yang sudah dipetakan untuk kurikulum ini. */
+    private function gradesOf(Curriculum $curriculum): array
+    {
+        return DB::table('rapor_academic_year_curriculum_grades as g')
+            ->join('rapor_academic_year_curricula as ayc', 'ayc.id', '=', 'g.academic_year_curriculum_id')
+            ->where('ayc.curriculum_id', $curriculum->id)
+            ->get(['g.academic_year_id', 'g.grade_level'])
+            ->groupBy('academic_year_id')
+            ->map(fn ($rows) => $rows->pluck('grade_level')->map(fn ($g) => (int) $g)->values()->all())
+            ->all();
+    }
+
+    /** Pemetaan tingkat dari form, dibatasi pada tahun ajaran yang dipilih. */
+    private function gradesFromRequest(CurriculumRequest $request): array
+    {
+        return collect($request->validated('year_grades') ?? [])
+            ->only($request->validated('academic_year_ids'))
+            ->map(fn ($g) => array_values(array_unique(array_map('intval', (array) $g))))
+            ->all();
+    }
+
+    /**
+     * Samakan pivot tahun ajaran + pemetaan tingkat dengan pilihan form.
+     * (Penerapan otomatis pemetaan ke kelas ditunda; saat ini hanya pemetaan yang disimpan.)
+     */
+    private function syncAcademicYears(Curriculum $curriculum, array $yearIds, array $gradesByYear): void
     {
         $yearIds = array_values(array_unique($yearIds));
 
-        $curriculum->academicYearCurricula()
-            ->whereNotIn('academic_year_id', $yearIds)
-            ->delete();
+        // FK ON DELETE CASCADE ikut menghapus pemetaan tingkat milik tahun ajaran yang dilepas.
+        $curriculum->academicYearCurricula()->whereNotIn('academic_year_id', $yearIds)->delete();
 
-        $existing = $curriculum->academicYearCurricula()->pluck('academic_year_id')->all();
+        $pivotIds = $curriculum->academicYearCurricula()->pluck('id', 'academic_year_id')->all();
 
-        foreach (array_diff($yearIds, $existing) as $yearId) {
-            $curriculum->academicYearCurricula()->create([
+        foreach (array_diff($yearIds, array_keys($pivotIds)) as $yearId) {
+            $row = $curriculum->academicYearCurricula()->create([
                 'academic_year_id' => $yearId,
                 'status' => 'active',
             ]);
+            $pivotIds[$yearId] = $row->id;
+        }
+
+        foreach ($yearIds as $yearId) {
+            $this->syncGrades($pivotIds[$yearId], $yearId, $gradesByYear[$yearId] ?? []);
+        }
+    }
+
+    private function syncGrades(string $pivotId, string $yearId, array $grades): void
+    {
+        DB::table('rapor_academic_year_curriculum_grades')
+            ->where('academic_year_curriculum_id', $pivotId)
+            ->whereNotIn('grade_level', $grades)
+            ->delete();
+
+        $have = DB::table('rapor_academic_year_curriculum_grades')
+            ->where('academic_year_curriculum_id', $pivotId)
+            ->pluck('grade_level')
+            ->map(fn ($g) => (int) $g)
+            ->all();
+
+        $rows = collect(array_diff($grades, $have))
+            ->map(fn ($grade) => [
+                'id' => (string) Str::uuid(),
+                'academic_year_curriculum_id' => $pivotId,
+                'academic_year_id' => $yearId,
+                'grade_level' => $grade,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ])
+            ->values()
+            ->all();
+
+        if ($rows !== []) {
+            DB::table('rapor_academic_year_curriculum_grades')->insert($rows);
         }
     }
 
@@ -161,7 +225,7 @@ class CurriculumController extends Controller
     {
         $yearIds = $curriculum->academicYearCurricula()
             ->whereNotIn('academic_year_id', $keepIds)
-            ->whereExists(fn($q) => $q->select(DB::raw(1))
+            ->whereExists(fn ($q) => $q->select(DB::raw(1))
                 ->from('rapor_class_group_curricula')
                 ->whereColumn('rapor_class_group_curricula.academic_year_curriculum_id', 'rapor_academic_year_curricula.id'))
             ->pluck('academic_year_id');

@@ -73,6 +73,11 @@ class ClassGroupController extends Controller
             'teachingAssignments as total_teachers_count',
         ]);
 
+        // Kurikulum efektif (pilihan eksplisit rombel, atau pemetaan tingkat di tahun ajaran) + jumlah mapel
+        // pada struktur kurikulumnya; dipakai untuk info rombel dan membatasi penugasan guru.
+        $effectiveCurriculum   = $classGroup->effectiveAcademicYearCurriculum()?->curriculum;
+        $structureSubjectCount = count(ClassGroupTeacherController::curriculumSubjectIds($classGroup));
+
         $studentFilters = ClassGroupStudentController::filters($request->query());
         $teacherFilters = ClassGroupTeacherController::filters($request->query());
 
@@ -103,6 +108,8 @@ class ClassGroupController extends Controller
         return view(self::VIEW . '.show.index', [
             'classGroup'          => $classGroup,
             'activeTab'           => $activeTab,
+            'effectiveCurriculum'   => $effectiveCurriculum,
+            'structureSubjectCount' => $structureSubjectCount,
             'students'            => $students,
             'studentSearch'       => $studentFilters['search'],
             'studentListUrl'      => $students->url($students->currentPage()),

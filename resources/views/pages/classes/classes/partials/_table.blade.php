@@ -13,7 +13,7 @@
         <tbody class="divide-y divide-border border-b border-border text-left">
             @forelse ($classGroups as $rombel)
             @php
-            $curriculumCode = $rombel->classGroupCurriculum?->academicYearCurriculum?->curriculum?->code ?? '-';
+            $curriculumCode = $rombel->effectiveAcademicYearCurriculum()?->curriculum?->code ?? '-';
             $concentrationName = $rombel->concentration?->name ?? '-';
             $teacher = $rombel->homeroomTeacher;
             $teacherName = $teacher?->name_with_title ?: ($teacher?->name ?? null);
@@ -27,8 +27,12 @@
                             <i data-lucide="school" class="size-5"></i>
                         </div>
                         <div class="min-w-0 flex-1">
-                            <div class="font-semibold text-foreground text-sm group-hover/link:text-primary transition-colors truncate">
-                                {{ $rombel->display_name }}
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="font-semibold text-foreground text-sm group-hover/link:text-primary transition-colors truncate">{{ $rombel->display_name }}</span>
+                                @if ($curriculumCode !== '-')
+                                <span class="shrink-0 inline-flex items-center rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.5 text-[11px] font-mono font-semibold"
+                                    title="{{ $rombel->effectiveAcademicYearCurriculum()?->curriculum?->name }}">{{ $curriculumCode }}</span>
+                                @endif
                             </div>
                             <div class="text-xs text-secondary mt-0.5 truncate">
                                 {{ $concentrationName }}
@@ -95,7 +99,7 @@
     <div class="lg:hidden divide-y divide-border border-y border-border -mx-5 mt-2 mb-4 text-left">
         @forelse ($classGroups as $rombel)
         @php
-        $curriculumCode = $rombel->classGroupCurriculum?->academicYearCurriculum?->curriculum?->code ?? '-';
+        $curriculumCode = $rombel->effectiveAcademicYearCurriculum()?->curriculum?->code ?? '-';
         $concentrationName = $rombel->concentration?->name ?? '-';
         $teacher = $rombel->homeroomTeacher;
         $teacherName = $teacher?->name_with_title ?: ($teacher?->name ?? 'Belum Ditentukan');

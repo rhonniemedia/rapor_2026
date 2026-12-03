@@ -67,6 +67,19 @@ class ClassGroupTeacherController extends Controller
     {
         $validated = $request->validated();
 
+        // Mapel harus ada di struktur kurikulum rombel ini dan belum ditugaskan (jangan hanya andalkan dropdown).
+        $allowedSubjectIds = collect(self::subjectOptionsForClassGroup($classGroup))->pluck('value')->all();
+
+        if (! in_array((string) $validated['subject_id'], $allowedSubjectIds, true)) {
+            return response('', 200)->withHeaders(
+                ['HX-Reswap' => 'none'] + $this->notify(
+                    'Mata pelajaran tidak ada pada struktur kurikulum rombel ini atau sudah ditugaskan.',
+                    'error',
+                    false
+                )
+            );
+        }
+
         TeachingAssignment::create([
             'class_group_id' => $classGroup->id,
             'subject_id'     => $validated['subject_id'],
@@ -111,35 +124,57 @@ class ClassGroupTeacherController extends Controller
         return self::PER_PAGE;
     }
 
+    /**
+     * ID mapel pada STRUKTUR KURIKULUM rombel: semester + kurikulum efektif + tingkat,
+     * untuk jurusan umum (concentration_id null) atau jurusan rombel ini.
+     * Kosong bila kurikulum belum ditetapkan atau strukturnya belum diatur.
+     *
+     * @return string[]
+     */
+    public static function curriculumSubjectIds(ClassGroup $classGroup): array
+    {
+        $curriculumId = $classGroup->effectiveAcademicYearCurriculum()?->curriculum_id;
+
+        if (blank($curriculumId)) {
+            return [];
+        }
+
+        return CurriculumSubject::query()
+            ->where('semester_id', $classGroup->semester_id)
+            ->where('curriculum_id', $curriculumId)
+            ->where('grade_level', (int) $classGroup->grade_level)
+            ->where(function ($q) use ($classGroup) {
+                $q->whereNull('concentration_id')
+                    ->orWhere('concentration_id', $classGroup->concentration_id);
+            })
+            ->pluck('subject_id')
+            ->map(fn($id) => (string) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Pilihan mapel untuk penugasan guru: HANYA mapel yang sudah diatur di struktur kurikulum rombel
+     * dan belum ditugaskan. Jika struktur belum ada, hasilnya kosong (tidak ada fallback ke semua mapel).
+     */
     public static function subjectOptionsForClassGroup(ClassGroup $classGroup): array
     {
+        $structureSubjectIds = self::curriculumSubjectIds($classGroup);
+
+        if ($structureSubjectIds === []) {
+            return [];
+        }
+
         $assignedSubjectIds = TeachingAssignment::query()
             ->where('class_group_id', $classGroup->id)
             ->pluck('subject_id')
             ->all();
 
-        $curriculumId = $classGroup->classGroupCurriculum?->academicYearCurriculum?->curriculum_id;
-        $filteredSubjectIds = [];
-
-        if (filled($curriculumId)) {
-            $filteredSubjectIds = CurriculumSubject::query()
-                ->where('semester_id', $classGroup->semester_id)
-                ->where('curriculum_id', $curriculumId)
-                ->where('grade_level', (int) $classGroup->grade_level)
-                ->where(function ($q) use ($classGroup) {
-                    $q->whereNull('concentration_id')
-                        ->orWhere('concentration_id', $classGroup->concentration_id);
-                })
-                ->pluck('subject_id')
-                ->unique()
-                ->values()
-                ->all();
-        }
-
         $query = Subject::query()
             ->where('status', Subject::STATUS_ACTIVE)
+            ->whereIn('id', $structureSubjectIds)
             ->when(! empty($assignedSubjectIds), fn($q) => $q->whereNotIn('id', $assignedSubjectIds))
-            ->when(! empty($filteredSubjectIds), fn($q) => $q->whereIn('id', $filteredSubjectIds))
             ->orderBy('name');
 
         return $query->get(['id', 'code', 'name', 'is_religion_subject', 'religion'])

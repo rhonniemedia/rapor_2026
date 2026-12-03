@@ -8,6 +8,8 @@ $actionUrl = $isEdit
 
 $subjectIdValue = old('subject_id', $item->subject_id ?? '');
 $staffIdValue = old('staff_id', $item->staff_id ?? '');
+// Tambah penugasan hanya dari mapel di struktur kurikulum rombel; bila kosong, form tidak bisa disimpan.
+$noSubjects = ! $isEdit && empty($subjectOptions ?? []);
 $initialIsReligion = (bool) ($item->subject?->is_religion_subject
 ?? collect($subjectOptions ?? [])->firstWhere('value', (string) $subjectIdValue)['is_religion_subject']
 ?? false);
@@ -80,6 +82,13 @@ $initialIsReligion = (bool) ($item->subject?->is_religion_subject
             @endif
 
             <div class="block p-4 sm:p-6 overflow-y-auto max-h-[calc(100vh-10rem)] sm:max-h-[70vh] space-y-4">
+                @if ($noSubjects)
+                <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs sm:text-sm text-amber-800 leading-relaxed">
+                    Belum ada mata pelajaran yang bisa ditugaskan. Mapel yang tampil hanya yang sudah diatur pada
+                    struktur kurikulum rombel ini (tingkat {{ $classGroup->grade_level }}, semester ini) dan belum ditugaskan.
+                </div>
+                @endif
+
                 {{-- Mata Pelajaran --}}
                 <div>
                     <label class="block text-sm font-medium text-foreground mb-1.5">Mata Pelajaran <span class="text-error">*</span></label>
@@ -128,7 +137,7 @@ $initialIsReligion = (bool) ($item->subject?->is_religion_subject
                     <i data-lucide="undo-2" class="size-4"></i>
                     <span>Batal</span>
                 </button>
-                <button type="submit" :disabled="saving"
+                <button type="submit" :disabled="saving || {{ $noSubjects ? 'true' : 'false' }}"
                     class="w-full sm:w-auto flex items-center justify-center min-w-[140px] px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 shadow-sm shadow-primary/30 transition-all cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed">
                     <div x-show="!saving" class="flex items-center gap-1.5">
                         <i data-lucide="save" class="size-4"></i>

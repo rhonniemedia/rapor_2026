@@ -73,7 +73,6 @@ Route::middleware(['auth', AuthorizeAppAccess::class, ShareAcademicPeriod::class
         Route::post('/', 'store')->name('store');
         Route::get('/{curriculum}/edit', 'edit')->name('edit');
         Route::put('/{curriculum}', 'update')->name('update');
-        Route::patch('/{curriculum}/status', 'toggleStatus')->name('toggle-status');
         Route::get('/{curriculum}/delete', 'confirmDelete')->name('confirm-delete');
         Route::delete('/{curriculum}', 'destroy')->name('destroy');
     });

@@ -176,6 +176,7 @@ class HomeroomNoteAssessmentController extends Controller
 
         $classGroups = collect();
         $selectedClassGroup = null;
+        $effectiveCurriculum = null;
         $students = collect();
 
         if ($semester) {
@@ -191,6 +192,8 @@ class HomeroomNoteAssessmentController extends Controller
             }
 
             if ($selectedClassGroup) {
+                $effectiveCurriculum = $selectedClassGroup->effectiveAcademicYearCurriculum()?->curriculum;
+
                 $eligibleStudents = $this->eligibleStudents($selectedClassGroup);
                 $allEligibleIds = $eligibleStudents->pluck('id');
 
@@ -231,6 +234,7 @@ class HomeroomNoteAssessmentController extends Controller
             'classGroups'          => $classGroups,
             'selectedClassGroupId' => $selectedClassGroupId,
             'selectedClassGroup'   => $selectedClassGroup,
+            'effectiveCurriculum'  => $effectiveCurriculum,
             'students'             => $students,
             'search'               => $search,
         ];
@@ -239,7 +243,12 @@ class HomeroomNoteAssessmentController extends Controller
     protected function authorizedClassGroups(string $semesterId, bool $isAdmin, ?string $staffId): Collection
     {
         $query = ClassGroup::query()
-            ->with(['concentration', 'homeroomTeacher', 'classGroupCurriculum.academicYearCurriculum.curriculum'])
+            ->with([
+                'semester.academicYear',
+                'concentration',
+                'homeroomTeacher',
+                'classGroupCurriculum.academicYearCurriculum.curriculum',
+            ])
             ->where('semester_id', $semesterId);
 
         if (! $isAdmin) {
@@ -282,15 +291,15 @@ class HomeroomNoteAssessmentController extends Controller
 
     protected function eligibleStudents(ClassGroup $classGroup): Collection
     {
-        return Student::query()
-            ->with('vault')
-            ->select('acd_students.*')
-            ->join('acd_class_group_students', 'acd_class_group_students.student_id', '=', 'acd_students.id')
-            ->where('acd_class_group_students.class_group_id', $classGroup->id)
-            ->whereNull('acd_class_group_students.exit_date')
-            ->where('acd_students.status', 'active')
-            ->orderBy('acd_students.name')
-            ->get();
+        // Anggota rombel mengikuti aturan tunggal di ClassGroup::activeClassGroupStudents() (sama dengan modul
+        // Rombel): semester aktif -> exit_date kosong; semester lampau -> siswa berstatus active/graduated.
+        return $classGroup->activeClassGroupStudents()
+            ->with('student.vault')
+            ->get()
+            ->pluck('student')
+            ->filter()
+            ->sortBy(fn(Student $s) => mb_strtolower((string) $s->name))
+            ->values();
     }
 
     protected function respondWithAlert(Request $request, string $icon, string $title, string $text, bool $closeModal = false)
