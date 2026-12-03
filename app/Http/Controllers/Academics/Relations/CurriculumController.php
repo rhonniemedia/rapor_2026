@@ -8,6 +8,7 @@ use App\Models\CoreAcademicYear;
 use App\Models\Rapor\Curriculum;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CurriculumController extends Controller
 {
@@ -42,9 +43,14 @@ class CurriculumController extends Controller
 
     public function create()
     {
+        $choices = $this->academicYearChoices();
+
         return view(self::VIEW . '.curriculum._modal-form', [
             'curriculum' => new Curriculum(['status' => Curriculum::STATUS_ACTIVE]),
             'statusOptions' => Curriculum::statusOptions(),
+            'academicYearChoices' => $choices,
+            // Default: tahun ajaran yang sedang aktif sudah tercentang.
+            'selectedYearIds' => $choices->where('status', 'active')->pluck('id')->all(),
         ]);
     }
 
@@ -53,6 +59,8 @@ class CurriculumController extends Controller
         return view(self::VIEW . '.curriculum._modal-form', [
             'curriculum' => $curriculum,
             'statusOptions' => Curriculum::statusOptions(),
+            'academicYearChoices' => $this->academicYearChoices(),
+            'selectedYearIds' => $curriculum->academicYearCurricula()->pluck('academic_year_id')->all(),
         ]);
     }
 
@@ -70,27 +78,37 @@ class CurriculumController extends Controller
 
     public function store(CurriculumRequest $request)
     {
-        Curriculum::create($request->validated());
+        DB::transaction(function () use ($request) {
+            $curriculum = Curriculum::create($request->safe()->except('academic_year_ids'));
+            $this->syncAcademicYears($curriculum, $request->validated('academic_year_ids'));
+        });
 
         return $this->tableResponse($request, $this->notify('Kurikulum berhasil ditambahkan.'));
     }
 
     public function update(CurriculumRequest $request, Curriculum $curriculum)
     {
-        $curriculum->update($request->validated());
+        $yearIds = $request->validated('academic_year_ids');
+
+        // Tahun ajaran yang dilepas tidak boleh sudah dipakai kelas
+        // (class_group_curricula akan ikut terhapus lewat ON DELETE CASCADE).
+        $blocked = $this->blockedYearNames($curriculum, $yearIds);
+        if ($blocked !== []) {
+            return response('', 200)->withHeaders(
+                ['HX-Reswap' => 'none'] + $this->notify(
+                    'Tidak bisa melepas tahun ajaran yang sudah dipakai kelas: ' . implode(', ', $blocked) . '.',
+                    'error',
+                    false
+                )
+            );
+        }
+
+        DB::transaction(function () use ($request, $curriculum, $yearIds) {
+            $curriculum->update($request->safe()->except('academic_year_ids'));
+            $this->syncAcademicYears($curriculum, $yearIds);
+        });
 
         return $this->tableResponse($request, $this->notify('Kurikulum berhasil diperbarui.'));
-    }
-
-    public function toggleStatus(Request $request, Curriculum $curriculum)
-    {
-        $curriculum->update([
-            'status' => $curriculum->isActive() ? Curriculum::STATUS_ARCHIVED : Curriculum::STATUS_ACTIVE,
-        ]);
-
-        $message = $curriculum->isActive() ? 'Kurikulum diaktifkan.' : 'Kurikulum diarsipkan.';
-
-        return $this->tableResponse($request, $this->notify($message, 'success', false));
     }
 
     public function destroy(Request $request, Curriculum $curriculum)
@@ -112,6 +130,44 @@ class CurriculumController extends Controller
     /* ------------------------------------------------------------------ */
     /*  Helper                                                            */
     /* ------------------------------------------------------------------ */
+
+    /** Daftar tahun ajaran untuk checkbox di form (terbaru dulu). */
+    private function academicYearChoices()
+    {
+        return CoreAcademicYear::orderByDesc('start_date')->get(['id', 'name', 'status']);
+    }
+
+    /** Samakan pivot dengan pilihan form: hapus yang tidak dipilih, tambah yang baru. */
+    private function syncAcademicYears(Curriculum $curriculum, array $yearIds): void
+    {
+        $yearIds = array_values(array_unique($yearIds));
+
+        $curriculum->academicYearCurricula()
+            ->whereNotIn('academic_year_id', $yearIds)
+            ->delete();
+
+        $existing = $curriculum->academicYearCurricula()->pluck('academic_year_id')->all();
+
+        foreach (array_diff($yearIds, $existing) as $yearId) {
+            $curriculum->academicYearCurricula()->create([
+                'academic_year_id' => $yearId,
+                'status' => 'active',
+            ]);
+        }
+    }
+
+    /** Nama tahun ajaran yang akan dilepas tetapi sudah dipakai oleh kelas. */
+    private function blockedYearNames(Curriculum $curriculum, array $keepIds): array
+    {
+        $yearIds = $curriculum->academicYearCurricula()
+            ->whereNotIn('academic_year_id', $keepIds)
+            ->whereExists(fn($q) => $q->select(DB::raw(1))
+                ->from('rapor_class_group_curricula')
+                ->whereColumn('rapor_class_group_curricula.academic_year_curriculum_id', 'rapor_academic_year_curricula.id'))
+            ->pluck('academic_year_id');
+
+        return CoreAcademicYear::whereIn('id', $yearIds)->orderBy('name')->pluck('name')->all();
+    }
 
     /** Normalisasi query string kurikulum: search, filter_status, page. */
     private function filters(array $query): array

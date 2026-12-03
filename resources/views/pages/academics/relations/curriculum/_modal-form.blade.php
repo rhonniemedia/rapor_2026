@@ -11,18 +11,25 @@ $nameValue = old('name', $curriculum->name ?? '');
 $codeValue = old('code', $curriculum->code ?? '');
 $descriptionValue = old('description', $curriculum->description ?? '');
 $statusValue = old('status', $curriculum->status ?? 'active');
+
+// Tahun ajaran: controller / CurriculumRequest::failedValidation() selalu mengirim variabel ini,
+// fallback di sini hanya jaga-jaga bila partial dirender dari tempat lain.
+$academicYearChoices = $academicYearChoices
+?? \App\Models\CoreAcademicYear::orderByDesc('start_date')->get(['id', 'name', 'status']);
+$selectedYearIds = (array) old('academic_year_ids', $selectedYearIds
+?? ($isEdit ? $curriculum->academicYearCurricula()->pluck('academic_year_id')->all() : []));
 @endphp
 
 <div x-data="{ open: false }"
     x-init="setTimeout(() => open = true, 10)"
     @close-modal.window="open = false; setTimeout(() => $el.closest('#modal-container').innerHTML = '', 150)">
 
-    <x-ui.modal show="open" maxWidth="md">
+    <x-ui.modal show="open" maxWidth="xl">
         {{-- Modal Header --}}
         <div class="flex items-start sm:items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-border bg-slate-50/50 shrink-0">
             <div class="flex items-center gap-3 sm:gap-4 min-w-0">
                 <div class="size-10 sm:size-12 rounded-full {{ $isEdit ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700' }} flex items-center justify-center shrink-0 shadow-sm">
-                    <i data-lucide="{{ $isEdit ? 'file-pen-line' : 'library-big' }}" class="size-5 sm:size-6"></i>
+                    <i data-lucide="{{ $isEdit ? 'file-pen-line' : 'swatch-book' }}" class="size-5 sm:size-6"></i>
                 </div>
                 <div class="min-w-0">
                     <h3 class="font-bold text-foreground text-base sm:text-lg leading-tight truncate">{{ $modalTitle }}</h3>
@@ -85,6 +92,33 @@ $statusValue = old('status', $curriculum->status ?? 'active');
                         <x-ui.select name="status" :options="$statusOptions" :value="$statusValue" placeholder="-- Pilih Status --" />
                         <p class="text-[11px] text-secondary mt-1">Kurikulum diarsipkan tetap tersimpan, hanya tidak ditawarkan untuk penggunaan baru.</p>
                         @error('status')
+                        <p class="text-xs text-error mt-1">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    {{-- Tahun Ajaran --}}
+                    <div>
+                        <label class="block text-sm font-medium text-foreground mb-1.5">Berlaku di Tahun Ajaran <span class="text-error">*</span></label>
+                        <div class="rounded-xl border {{ $errors->has('academic_year_ids') || $errors->has('academic_year_ids.*') ? 'border-error' : 'border-border' }} divide-y divide-border max-h-48 overflow-y-auto">
+                            @forelse ($academicYearChoices as $ay)
+                            <label class="flex items-center gap-3 px-3.5 py-2.5 text-sm cursor-pointer hover:bg-muted/40">
+                                <input type="checkbox" name="academic_year_ids[]" value="{{ $ay->id }}"
+                                    @checked(in_array($ay->id, $selectedYearIds, true))
+                                class="size-4 rounded border-border text-primary focus:ring-primary/20">
+                                <span class="flex-1 text-foreground">{{ $ay->name }}</span>
+                                @if ($ay->status === 'active')
+                                <span class="rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold">Aktif</span>
+                                @endif
+                            </label>
+                            @empty
+                            <p class="px-3.5 py-4 text-sm text-secondary text-center">Belum ada tahun ajaran.</p>
+                            @endforelse
+                        </div>
+                        <p class="text-[11px] text-secondary mt-1">Satu kurikulum bisa dipakai di banyak tahun ajaran. Tahun ajaran yang sudah dipakai kelas tidak bisa dilepas.</p>
+                        @error('academic_year_ids')
+                        <p class="text-xs text-error mt-1">{{ $message }}</p>
+                        @enderror
+                        @error('academic_year_ids.*')
                         <p class="text-xs text-error mt-1">{{ $message }}</p>
                         @enderror
                     </div>

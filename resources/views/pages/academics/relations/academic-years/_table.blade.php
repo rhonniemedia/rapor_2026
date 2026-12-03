@@ -1,10 +1,3 @@
-{{--
-    File: resources/views/pages/academics/relations/academic-years/_table.blade.php
-    Tabel Tahun Ajaran (DATA ASLI, hanya baca).
-
-    Variabel: $academicYears (LengthAwarePaginator<App\Models\Core\AcademicYear>) dari
-    AcademicYear::forList()->paginate(..., ['*'], 'ay_page'). Tombol Edit/Hapus masih placeholder (belum ada route).
---}}
 @php
 $academicYears = $academicYears ?? collect();
 $emptyText = request('ay_search') ? 'Tidak ada tahun ajaran yang cocok.' : 'Belum ada tahun ajaran.';
@@ -24,10 +17,9 @@ $statusMap = [
     <x-ui.table>
         <thead>
             <tr class="border-b border-border">
-                <x-ui.table.th width="w-[25%]" sub="Nama | Periode">Tahun Ajaran</x-ui.table.th>
-                <x-ui.table.th width="w-[15%]" sub="Status | Semester">Status</x-ui.table.th>
-                <x-ui.table.th width="w-[25%]" sub="Terpasang">Kurikulum</x-ui.table.th>
-                <x-ui.table.th width="w-[25%]" sub="Kelas | Siswa">Pemakaian</x-ui.table.th>
+                <x-ui.table.th width="w-[30%]" sub="Nama | Periode">Tahun Ajaran</x-ui.table.th>
+                <x-ui.table.th width="w-[30%]" sub="Status | Semester">Status</x-ui.table.th>
+                <x-ui.table.th width="w-[30%]" sub="Terpasang | Kelas | Siswa">Kurikulum</x-ui.table.th>
                 <x-ui.table.th width="w-[10%]" sub="Kelola">Aksi</x-ui.table.th>
             </tr>
         </thead>
@@ -42,7 +34,7 @@ $statusMap = [
             ->sortBy(fn ($row) => $row->curriculum->name);
             @endphp
             <tr id="row-academic-year-{{ $ay->id }}" data-ay-name="{{ $ay->name }}" class="group transition-colors hover:bg-muted/40">
-                {{-- Kolom 1: Tahun Ajaran --}}
+                {{-- Kolom 1: Tahun Ajaran (2 baris: nama, periode) --}}
                 <x-ui.table.td>
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="size-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
@@ -55,48 +47,48 @@ $statusMap = [
                     </div>
                 </x-ui.table.td>
 
-                {{-- Kolom 2: Status + semester aktif --}}
+                {{-- Kolom 2: Status (2 baris: badge, semester aktif) --}}
                 <x-ui.table.td>
                     <span class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold {{ $st['badge'] }}">
                         <span class="size-1.5 rounded-full {{ $st['dot'] }}"></span>{{ $st['label'] }}
                     </span>
-                    @if ($semester)
-                    <div class="text-xs text-secondary mt-1.5 truncate">Semester {{ $semester->label }}</div>
-                    @endif
+                    <div class="text-xs text-secondary mt-1 truncate">{{ $semester ? 'Semester ' . $semester->label : 'Tidak ada semester aktif' }}</div>
                 </x-ui.table.td>
 
-                {{-- Kolom 3: Kurikulum --}}
+                {{-- Kolom 3: Kurikulum (2 baris: chip kurikulum SATU baris, lalu kelas | siswa) --}}
                 <x-ui.table.td>
                     @if ($yearCurricula->isNotEmpty())
-                    <div class="flex flex-wrap gap-1.5">
-                        @foreach ($yearCurricula as $row)
-                        @if ($row->status === 'active')
-                        <span class="inline-flex items-center rounded-md bg-primary/10 text-primary px-2 py-0.5 text-xs font-semibold">{{ $row->curriculum->name }}</span>
-                        @else
-                        <span class="inline-flex items-center rounded-md bg-slate-100 text-slate-500 px-2 py-0.5 text-xs font-semibold" title="Tidak aktif di tahun ajaran ini">{{ $row->curriculum->name }}</span>
-                        @endif
+                    @php
+                    $shown = $yearCurricula->take(2);
+                    $hidden = $yearCurricula->slice(2);
+                    @endphp
+                    <div class="flex items-center gap-1.5 min-w-0 overflow-hidden whitespace-nowrap">
+                        @foreach ($shown as $row)
+                        <span class="inline-flex min-w-0 max-w-[9rem] items-center rounded-md px-2 py-0.5 text-xs font-semibold {{ $row->status === 'active' ? 'bg-primary/10 text-primary' : 'bg-slate-100 text-slate-500' }}"
+                            title="{{ $row->curriculum->name }}{{ $row->status === 'active' ? '' : ' (tidak aktif di tahun ajaran ini)' }}">
+                            <span class="truncate">{{ $row->curriculum->name }}</span>
+                        </span>
                         @endforeach
+                        @if ($hidden->isNotEmpty())
+                        <span class="shrink-0 inline-flex items-center rounded-md bg-slate-100 text-slate-600 px-2 py-0.5 text-xs font-semibold"
+                            title="{{ $hidden->map(fn ($row) => $row->curriculum->name)->implode(', ') }}">+{{ $hidden->count() }}</span>
+                        @endif
                     </div>
                     @else
-                    <span class="text-xs text-secondary">Belum ada kurikulum</span>
+                    <span class="block text-xs text-secondary truncate">Belum ada kurikulum</span>
                     @endif
+                    <div class="text-xs text-secondary mt-1 truncate">{{ (int) $ay->classes_count }} kelas • {{ number_format((int) $ay->students_count) }} siswa</div>
                 </x-ui.table.td>
 
-                {{-- Kolom 4: Pemakaian --}}
-                <x-ui.table.td>
-                    <div class="text-sm font-medium text-foreground">{{ (int) $ay->classes_count }} kelas</div>
-                    <div class="text-xs text-secondary mt-1 truncate">{{ number_format((int) $ay->students_count) }} siswa</div>
-                </x-ui.table.td>
-
-                {{-- Kolom 5: Aksi (placeholder, belum ada route) --}}
+                {{-- Kolom 4: Aksi (tombol nonaktif, hanya penanda) --}}
                 <x-ui.table.td>
                     <div class="flex items-center gap-1.5">
-                        <button type="button" title="Edit" aria-label="Edit"
-                            class="size-9 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:border-primary hover:text-primary transition-colors cursor-pointer">
+                        <button type="button" disabled title="Tidak tersedia di halaman ini" aria-label="Edit (nonaktif)"
+                            class="size-9 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary opacity-50 cursor-not-allowed">
                             <i data-lucide="pencil" class="size-4"></i>
                         </button>
-                        <button type="button" title="Hapus" aria-label="Hapus"
-                            class="size-9 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:border-error hover:text-error transition-colors cursor-pointer">
+                        <button type="button" disabled title="Tidak tersedia di halaman ini" aria-label="Hapus (nonaktif)"
+                            class="size-9 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary opacity-50 cursor-not-allowed">
                             <i data-lucide="trash-2" class="size-4"></i>
                         </button>
                     </div>
@@ -104,7 +96,7 @@ $statusMap = [
             </tr>
             @empty
             <tr>
-                <td colspan="5" class="px-4 py-16 text-center text-secondary">
+                <td colspan="4" class="px-4 py-16 text-center text-secondary">
                     <div class="flex flex-col items-center gap-3">
                         <i data-lucide="inbox" class="size-10 text-border"></i>
                         <p class="font-medium text-sm">{{ $emptyText }}</p>
@@ -162,12 +154,12 @@ $statusMap = [
             </div>
 
             <div class="mt-3 flex items-center justify-end gap-1.5">
-                <button type="button" title="Edit" aria-label="Edit"
-                    class="size-9 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:border-primary hover:text-primary transition-colors cursor-pointer">
+                <button type="button" disabled title="Tidak tersedia di halaman ini" aria-label="Edit (nonaktif)"
+                    class="size-9 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary opacity-50 cursor-not-allowed">
                     <i data-lucide="pencil" class="size-4"></i>
                 </button>
-                <button type="button" title="Hapus" aria-label="Hapus"
-                    class="size-9 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:border-error hover:text-error transition-colors cursor-pointer">
+                <button type="button" disabled title="Tidak tersedia di halaman ini" aria-label="Hapus (nonaktif)"
+                    class="size-9 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary opacity-50 cursor-not-allowed">
                     <i data-lucide="trash-2" class="size-4"></i>
                 </button>
             </div>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Rapor;
 
+use App\Models\CoreAcademicYear;
 use App\Models\Rapor\Curriculum;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -24,6 +25,9 @@ class CurriculumRequest extends FormRequest
             'name' => trim((string) $this->input('name')),
             'code' => strtoupper(trim((string) $this->input('code'))),
             'description' => $description !== '' ? $description : null,
+            // Tanpa checkbox tercentang browser tidak mengirim field sama sekali;
+            // paksa jadi array agar aturan "required|array|min:1" memberi pesan yang benar.
+            'academic_year_ids' => array_values((array) $this->input('academic_year_ids', [])),
         ]);
     }
 
@@ -37,6 +41,8 @@ class CurriculumRequest extends FormRequest
             'code' => ['required', 'string', 'max:50',  Rule::unique(Curriculum::class, 'code')->ignore($ignoreId)],
             'description' => ['nullable', 'string', 'max:1000'],
             'status' => ['required', Rule::in([Curriculum::STATUS_ACTIVE, Curriculum::STATUS_ARCHIVED])],
+            'academic_year_ids' => ['required', 'array', 'min:1'],
+            'academic_year_ids.*' => ['string', 'distinct', Rule::exists('core_academic_years', 'id')],
         ];
     }
 
@@ -47,6 +53,8 @@ class CurriculumRequest extends FormRequest
             'code' => 'kode kurikulum',
             'description' => 'deskripsi',
             'status' => 'status',
+            'academic_year_ids' => 'tahun ajaran',
+            'academic_year_ids.*' => 'tahun ajaran',
         ];
     }
 
@@ -59,6 +67,11 @@ class CurriculumRequest extends FormRequest
             'code.unique' => 'Kode kurikulum sudah digunakan.',
             'status.required' => 'Status wajib dipilih.',
             'status.in' => 'Status tidak valid.',
+            'academic_year_ids.required' => 'Pilih minimal satu tahun ajaran.',
+            'academic_year_ids.array' => 'Pilihan tahun ajaran tidak valid.',
+            'academic_year_ids.min' => 'Pilih minimal satu tahun ajaran.',
+            'academic_year_ids.*.distinct' => 'Tahun ajaran tidak boleh dipilih dua kali.',
+            'academic_year_ids.*.exists' => 'Tahun ajaran yang dipilih tidak ditemukan.',
         ];
     }
 
@@ -85,6 +98,9 @@ class CurriculumRequest extends FormRequest
                 ->view('pages.academics.relations.curriculum._modal-form', [
                     'curriculum' => $curriculum,
                     'statusOptions' => Curriculum::statusOptions(),
+                    'academicYearChoices' => CoreAcademicYear::orderByDesc('start_date')->get(['id', 'name', 'status']),
+                    // Pertahankan centang yang sudah dipilih user saat validasi gagal
+                    'selectedYearIds' => array_values(array_filter((array) $this->input('academic_year_ids', []), 'is_string')),
                     'errors' => $errors,
                 ])
                 ->withHeaders(['HX-Retarget' => '#modal-container', 'HX-Reswap' => 'innerHTML'])

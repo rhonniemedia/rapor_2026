@@ -70,8 +70,13 @@ class CurriculumSubjectController extends Controller
     public function store(CurriculumSubjectRequest $request): Response
     {
         $validated        = $request->validated();
-        $baseData         = Arr::except($validated, ['concentration_ids', 'concentration_id']);
+        $baseData         = Arr::except($validated, ['concentration_ids', 'concentration_id', 'grade_level']);
         $concentrationIds = $validated['concentration_ids'] ?? [];
+
+        // "Semua Tingkat" => satu baris per tingkat (10, 11, 12); selain itu satu tingkat saja.
+        $gradeLevels = ($validated['grade_level'] ?? null) === CurriculumSubjectRequest::GRADE_ALL
+            ? CurriculumSubjectRequest::allGrades()
+            : [(int) $validated['grade_level']];
 
         // Struktur kurikulum terikat semester yang sedang dilihat. Diisi langsung ke properti
         // (bukan lewat mass assignment) supaya tidak terblokir $fillable/$guarded model.
@@ -89,23 +94,28 @@ class CurriculumSubjectController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($baseData, $concentrationIds, $semesterId) {
-            $targets = empty($concentrationIds) ? [null] : $concentrationIds;
+        $targets = empty($concentrationIds) ? [null] : $concentrationIds;
 
+        DB::transaction(function () use ($baseData, $targets, $gradeLevels, $semesterId) {
             foreach ($targets as $concentrationId) {
-                $row = new CurriculumSubject($baseData + ['concentration_id' => $concentrationId]);
+                foreach ($gradeLevels as $gradeLevel) {
+                    $row = new CurriculumSubject($baseData + [
+                        'concentration_id' => $concentrationId,
+                        'grade_level'      => $gradeLevel,
+                    ]);
 
-                if ($semesterId !== null) {
-                    $row->semester_id = $semesterId;
+                    if ($semesterId !== null) {
+                        $row->semester_id = $semesterId;
+                    }
+
+                    $row->save();
                 }
-
-                $row->save();
             }
         });
 
-        $count   = count($concentrationIds);
-        $message = $count > 1
-            ? "Struktur kurikulum berhasil ditambahkan untuk {$count} jurusan."
+        $total   = count($targets) * count($gradeLevels);
+        $message = $total > 1
+            ? "Struktur kurikulum berhasil ditambahkan ({$total} data)."
             : 'Struktur kurikulum berhasil ditambahkan.';
 
         return $this->respondWithTable($request, $message);

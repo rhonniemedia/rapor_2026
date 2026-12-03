@@ -15,7 +15,7 @@ $subjectIdValue = old('subject_id', $item->subject_id ?? '');
 $concentrationIdValue = old('concentration_id', $item->concentration_id ?? '');
 $concentrationIdsValue = collect((array) old('concentration_ids', $selectedConcentrationIds ?? []))->map(fn($v) => (string) $v)->values()->all();
 $groupIdValue = old('subject_group_id', $item->subject_group_id ?? '');
-$gradeLevelValue = old('grade_level', $item->grade_level ?? \App\Models\Rapor\CurriculumSubject::GRADE_10);
+$gradeLevelValue = old('grade_level', $selectedGradeLevel ?? $item->grade_level ?? \App\Models\Rapor\CurriculumSubject::GRADE_10);
 $typeValue = old('type', $item->type ?? \App\Models\Rapor\CurriculumSubject::TYPE_REQUIRED);
 $sortOrderValue = old('sort_order', $item->sort_order ?? 1);
 
@@ -30,6 +30,14 @@ $groupSelectOptions = collect($groupOptions ?? [])
 ->all();
 
 $allConcentrationIds = collect($concentrationOptions ?? [])->pluck('value')->values()->all();
+
+// Tambah data boleh memilih "Semua Tingkat" (dibuat satu baris per tingkat 10/11/12).
+// Saat edit, satu record = satu tingkat, jadi opsi ini tidak ditampilkan.
+$gradeSelectOptions = collect($gradeOptions ?? []);
+if (! $isEdit) {
+$gradeSelectOptions = $gradeSelectOptions->prepend(['value' => 'all', 'label' => 'Semua Tingkat (10, 11, 12)']);
+}
+$gradeSelectOptions = $gradeSelectOptions->values()->all();
 @endphp
 
 <div x-data="{ open: false }"
@@ -106,9 +114,12 @@ $allConcentrationIds = collect($concentrationOptions ?? [])->pluck('value')->val
                         <label class="block text-sm font-medium text-foreground mb-1.5">Tingkat <span class="text-error">*</span></label>
                         <x-ui.select
                             name="grade_level"
-                            :options="$gradeOptions ?? []"
+                            :options="$gradeSelectOptions"
                             :value="(string) $gradeLevelValue"
                             placeholder="-- Pilih Tingkat --" />
+                        @unless ($isEdit)
+                        <p class="text-xs text-secondary mt-1">Pilih "Semua Tingkat" untuk mendaftarkan sekaligus ke tingkat 10, 11, dan 12.</p>
+                        @endunless
                         @error('grade_level')
                         <p class="text-xs text-error mt-1">{{ $message }}</p>
                         @enderror

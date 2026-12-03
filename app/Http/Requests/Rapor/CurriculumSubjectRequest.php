@@ -4,6 +4,7 @@ namespace App\Http\Requests\Rapor;
 
 use App\Http\Controllers\Academics\Subjects\CurriculumSubjectController;
 use App\Models\Rapor\CurriculumSubject;
+use App\Services\AcademicPeriod;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -12,6 +13,19 @@ use Illuminate\Validation\Rule;
 
 class CurriculumSubjectRequest extends FormRequest
 {
+    /** Nilai pilihan "Semua Tingkat" (hanya untuk tambah data; dipecah jadi tingkat 10, 11, 12). */
+    public const GRADE_ALL = 'all';
+
+    /** @return int[] */
+    public static function allGrades(): array
+    {
+        return [
+            CurriculumSubject::GRADE_10,
+            CurriculumSubject::GRADE_11,
+            CurriculumSubject::GRADE_12,
+        ];
+    }
+
     public function authorize(): bool
     {
         return true;
@@ -40,7 +54,28 @@ class CurriculumSubjectRequest extends FormRequest
         $ignoreId = $record instanceof CurriculumSubject ? $record->id : $record;
 
         $curriculumId = $this->input('curriculum_id');
-        $gradeLevel   = $this->input('grade_level');
+
+        // "Semua Tingkat" hanya berlaku saat tambah data.
+        $isAllGrades = ! $isEdit && $this->input('grade_level') === self::GRADE_ALL;
+        $gradeLevels = $isAllGrades ? self::allGrades() : [$this->input('grade_level')];
+
+        // Keunikan berlaku PER SEMESTER (sama seperti unique key rapor_cs_unique di database):
+        // edit => semester milik record itu; tambah => semester yang sedang dipilih di atas.
+        $semesterId = $record instanceof CurriculumSubject
+            ? $record->semester_id
+            : app(AcademicPeriod::class)->currentId();
+
+        // Cakupan pengecekan duplikat: semester + kurikulum + tingkat (satu atau ketiganya).
+        $scope = function ($query) use ($curriculumId, $gradeLevels, $semesterId) {
+            $query->where('curriculum_id', $curriculumId)
+                ->whereIn('grade_level', $gradeLevels);
+
+            if (filled($semesterId)) {
+                $query->where('semester_id', $semesterId);
+            }
+
+            return $query;
+        };
 
         $rules = [
             'curriculum_id' => [
@@ -57,15 +92,6 @@ class CurriculumSubjectRequest extends FormRequest
                 'nullable',
                 'uuid',
                 Rule::exists('rapor_subject_groups', 'id'),
-            ],
-            'grade_level' => [
-                'required',
-                'integer',
-                Rule::in([
-                    CurriculumSubject::GRADE_10,
-                    CurriculumSubject::GRADE_11,
-                    CurriculumSubject::GRADE_12,
-                ]),
             ],
             'type' => [
                 'required',
@@ -85,6 +111,12 @@ class CurriculumSubjectRequest extends FormRequest
         if ($isEdit) {
             $concentrationId = $this->input('concentration_id');
 
+            $rules['grade_level'] = [
+                'required',
+                'integer',
+                Rule::in(self::allGrades()),
+            ];
+
             $rules['concentration_id'] = [
                 'nullable',
                 'uuid',
@@ -92,9 +124,8 @@ class CurriculumSubjectRequest extends FormRequest
             ];
 
             $rules['subject_id'][] = Rule::unique('rapor_curriculum_subjects', 'subject_id')
-                ->where(function ($query) use ($curriculumId, $gradeLevel, $concentrationId) {
-                    $query->where('curriculum_id', $curriculumId)
-                        ->where('grade_level', $gradeLevel);
+                ->where(function ($query) use ($scope, $concentrationId) {
+                    $scope($query);
 
                     if (blank($concentrationId)) {
                         $query->whereNull('concentration_id');
@@ -106,21 +137,22 @@ class CurriculumSubjectRequest extends FormRequest
         } else {
             $concentrationIds = $this->input('concentration_ids', []);
 
+            $rules['grade_level'] = [
+                'required',
+                Rule::in([...self::allGrades(), self::GRADE_ALL]),
+            ];
+
             $rules['concentration_ids']   = ['nullable', 'array'];
             $rules['concentration_ids.*'] = ['uuid', Rule::exists('core_concentrations', 'id')];
 
             if (empty($concentrationIds)) {
                 // Jika tidak ada jurusan dipilih => berlaku umum (concentration_id = null)
                 $rules['subject_id'][] = Rule::unique('rapor_curriculum_subjects', 'subject_id')
-                    ->where(fn($q) => $q->where('curriculum_id', $curriculumId)
-                        ->where('grade_level', $gradeLevel)
-                        ->whereNull('concentration_id'));
+                    ->where(fn($q) => $scope($q)->whereNull('concentration_id'));
             } else {
                 // Jika satu atau beberapa jurusan dipilih => pastikan belum ada yang terdaftar
                 $rules['concentration_ids.*'][] = Rule::unique('rapor_curriculum_subjects', 'concentration_id')
-                    ->where(fn($q) => $q->where('curriculum_id', $curriculumId)
-                        ->where('grade_level', $gradeLevel)
-                        ->where('subject_id', $this->input('subject_id')));
+                    ->where(fn($q) => $scope($q)->where('subject_id', $this->input('subject_id')));
             }
         }
 
@@ -134,13 +166,13 @@ class CurriculumSubjectRequest extends FormRequest
             'curriculum_id.exists'       => 'Kurikulum yang dipilih tidak valid.',
             'subject_id.required'        => 'Mata pelajaran wajib dipilih.',
             'subject_id.exists'          => 'Mata pelajaran yang dipilih tidak valid.',
-            'subject_id.unique'          => 'Kombinasi kurikulum, mata pelajaran, tingkat, dan jurusan tersebut sudah terdaftar.',
+            'subject_id.unique'          => 'Mata pelajaran ini sudah terdaftar pada kurikulum, tingkat, dan jurusan tersebut di semester ini.',
             'subject_group_id.exists'    => 'Kelompok mata pelajaran tidak valid.',
             'concentration_id.exists'    => 'Jurusan / konsentrasi keahlian tidak valid.',
             'concentration_ids.*.exists' => 'Salah satu jurusan yang dipilih tidak valid.',
-            'concentration_ids.*.unique' => 'Salah satu jurusan yang dipilih sudah terdaftar untuk mapel, kurikulum, dan tingkat ini.',
+            'concentration_ids.*.unique' => 'Salah satu jurusan yang dipilih sudah terdaftar untuk mapel, kurikulum, dan tingkat ini di semester ini.',
             'grade_level.required'       => 'Tingkat kelas wajib dipilih.',
-            'grade_level.in'             => 'Tingkat kelas harus 10, 11, atau 12.',
+            'grade_level.in'             => 'Tingkat kelas harus 10, 11, 12, atau Semua Tingkat.',
             'type.required'              => 'Status wajib/pilihan harus dipilih.',
             'type.in'                    => 'Status harus Wajib atau Pilihan.',
             'sort_order.required'        => 'Urutan wajib diisi.',
@@ -168,10 +200,15 @@ class CurriculumSubjectRequest extends FormRequest
             'subject_id',
             'subject_group_id',
             'concentration_id',
-            'grade_level',
             'type',
             'sort_order',
         ]));
+
+        // grade_level dikirim terpisah: nilai "all" bukan angka, jangan dimasukkan ke model.
+        $grade = $this->input('grade_level');
+        if ($grade !== self::GRADE_ALL) {
+            $item->forceFill(['grade_level' => $grade]);
+        }
 
         $errors = (new ViewErrorBag())->put('default', $validator->errors());
 
@@ -180,6 +217,7 @@ class CurriculumSubjectRequest extends FormRequest
                 ->view('pages.academics.subjects.curriculum._modal-form', array_merge([
                     'curriculumSubject' => $item,
                     'selectedConcentrationIds' => (array) $this->input('concentration_ids', []),
+                    'selectedGradeLevel' => $grade,
                     'errors' => $errors,
                 ], CurriculumSubjectController::formOptions()))
                 ->withHeaders(['HX-Retarget' => '#modal-container', 'HX-Reswap' => 'innerHTML'])
