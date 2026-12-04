@@ -2,7 +2,6 @@
 
 namespace App\Services\Rapor;
 
-use App\Http\Controllers\Classes\Classes\ClassGroupTeacherController;
 use App\Models\ClassGroup;
 use App\Models\CoreSchool;
 use App\Models\Data;
@@ -48,13 +47,11 @@ class LegerService
 
         $scores = [];
         if ($studentIds !== [] && $subjectIds !== []) {
-            foreach (
-                Score::query()
-                    ->where('semester_id', $group->semester_id)
-                    ->whereIn('student_id', $studentIds)
-                    ->whereIn('subject_id', $subjectIds)
-                    ->get(['student_id', 'subject_id', 'score']) as $row
-            ) {
+            foreach (Score::query()
+                ->where('semester_id', $group->semester_id)
+                ->whereIn('student_id', $studentIds)
+                ->whereIn('subject_id', $subjectIds)
+                ->get(['student_id', 'subject_id', 'score']) as $row) {
                 $scores[$row->student_id][$row->subject_id] = (float) $row->score;
             }
         }
@@ -122,17 +119,16 @@ class LegerService
     }
 
     /**
-     * Mapel rombel = mapel pada struktur kurikulum rombel (sumber yang sama dengan halaman Rombongan Belajar
-     * dan penugasan guru), ditambah mapel yang dicatat langsung di rapor_class_group_subjects bila ada.
+     * Mapel yang ditampilkan = mapel yang sudah diatur pada penugasan guru rombel ini
+     * (rapor_teaching_assignments), tanpa duplikat bila satu mapel punya lebih dari satu penugasan.
      * Urutan mengikuti sort_order pada struktur kurikulum, lalu nama.
      */
     private function subjects(ClassGroup $group, ?array $onlyIds): array
     {
-        $ids = collect(ClassGroupTeacherController::curriculumSubjectIds($group))
-            ->merge(DB::table('rapor_class_group_subjects')->where('class_group_id', $group->id)->pluck('subject_id'))
-            ->filter()
-            ->unique()
-            ->values();
+        $ids = DB::table('rapor_teaching_assignments')
+            ->where('class_group_id', $group->id)
+            ->distinct()
+            ->pluck('subject_id');
 
         if ($onlyIds !== null) {
             $ids = $ids->intersect($onlyIds)->values();

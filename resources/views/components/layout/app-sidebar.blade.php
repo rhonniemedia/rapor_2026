@@ -46,11 +46,11 @@ $menus = [
 ],
 ],
 [
-'label' => 'Finalisasi Rapor', 'icon' => 'badge-check', 'match' => ['reports.*', 'rapor.finalization.*'],
+'label' => 'Finalisasi', 'icon' => 'badge-check', 'match' => ['reports.*'],
 'items' => [
 ['label' => 'Konfigurasi', 'icon' => 'settings-2', 'href' => route('reports.settings.index'), 'match' => 'reports.settings.*'],
 ['label' => 'Daftar Nilai', 'icon' => 'list-checks', 'href' => route('reports.results.index'), 'match' => 'reports.results.*'],
-['label' => 'Cetak Rapor', 'icon' => 'printer', 'href' => '#', 'match' => 'rapor.finalization.print.*'],
+['label' => 'Cetak Rapor', 'icon' => 'printer', 'href' => route('reports.printing.index'), 'match' => 'reports.printing.*'],
 ],
 ],
 [

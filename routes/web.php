@@ -19,6 +19,7 @@ use App\Http\Controllers\Classes\Classes\ClassGroupStudentController;
 use App\Http\Controllers\Classes\Classes\ClassGroupTeacherController;
 use App\Http\Controllers\Classes\Teachers\ReligionTeacherController;
 use App\Http\Controllers\Home\HomeController;
+use App\Http\Controllers\Reports\Printing\ReportCardController;
 use App\Http\Controllers\Reports\Results\LegerController;
 use App\Http\Controllers\Reports\Settings\ReportSettingController;
 use App\Http\Controllers\Settings\AcademicPeriodController;
@@ -254,6 +255,11 @@ Route::middleware(['auth', AuthorizeAppAccess::class, ShareAcademicPeriod::class
         Route::prefix('results')->name('results.')->controller(LegerController::class)->group(function () {
             Route::get('/', 'index')->name('index');
             Route::get('/{classGroup}/pdf', 'pdf')->name('pdf');
+        });
+
+        Route::prefix('printing')->name('printing.')->controller(ReportCardController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/{classGroup}/{studentId}/pdf', 'pdf')->name('pdf');
         });
     });
 });

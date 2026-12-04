@@ -5,7 +5,9 @@ $full = $data['full'] ?? true;
 $subjects = $data['subjects'] ?? [];
 $students = $data['students'] ?? [];
 $meta = $data['meta'] ?? [];
-$totalCols = 3 + count($subjects) + ($full ? 7 : 0);
+
+// Batas nilai yang ditandai merah di pratinjau (hanya tampilan, tidak memengaruhi perhitungan).
+$lowScoreLimit = 75;
 @endphp
 
 <div id="leger-container" class="w-full min-w-0">
@@ -90,7 +92,7 @@ $totalCols = 3 + count($subjects) + ($full ? 7 : 0);
                 </div>
                 <div class="min-w-0">
                     <p class="text-[11px] font-medium uppercase tracking-wider text-secondary">Kepala Sekolah</p>
-                    <p class="text-sm font-semibold text-foreground truncate {{ ! $meta['setting'] ? 'text-amber-600 italic' : '' }}">
+                    <p class="text-sm font-semibold truncate {{ ! $meta['setting'] ? 'text-amber-600 italic' : 'text-foreground' }}">
                         {{ $meta['setting'] ? $meta['kepala_sekolah']['nama'] : 'Belum ditetapkan' }}
                     </p>
                 </div>
@@ -116,7 +118,14 @@ $totalCols = 3 + count($subjects) + ($full ? 7 : 0);
                 </div>
                 <p class="font-medium text-sm text-foreground">Data Belum Tersedia</p>
                 <p class="text-xs max-w-sm">
-                    {{ empty($students) ? 'Belum ada peserta didik aktif pada rombel ini.' : 'Belum ada mata pelajaran yang ditetapkan untuk rombel ini.' }}
+                    @if (empty($students))
+                    Belum ada peserta didik aktif pada rombel ini.
+                    @else
+                    Belum ada penugasan guru mata pelajaran untuk rombel ini.
+                    @if ($full)
+                    <a href="{{ route('classes.classes.show', $group->id) }}" class="font-semibold text-primary underline underline-offset-2">Atur penugasan di Rombongan Belajar</a>
+                    @endif
+                    @endif
                 </p>
             </div>
         </div>
@@ -183,7 +192,7 @@ $totalCols = 3 + count($subjects) + ($full ? 7 : 0);
                         @foreach ($subjects as $s)
                         @php
                         $rawNilai = $row['nilai'][$s['id']] ?? null;
-                        $isLow = is_numeric($rawNilai) && $rawNilai < 75;
+                        $isLow = is_numeric($rawNilai) && $rawNilai < $lowScoreLimit;
                             @endphp
                             <td class="border-b border-r border-border/70 px-1.5 py-2 {{ $isLow ? 'bg-rose-50/50 text-rose-600 font-semibold' : 'text-foreground' }}">
                             {{ L::fmt($rawNilai) }}
