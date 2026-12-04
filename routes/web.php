@@ -19,6 +19,8 @@ use App\Http\Controllers\Classes\Classes\ClassGroupStudentController;
 use App\Http\Controllers\Classes\Classes\ClassGroupTeacherController;
 use App\Http\Controllers\Classes\Teachers\ReligionTeacherController;
 use App\Http\Controllers\Home\HomeController;
+use App\Http\Controllers\Reports\Results\LegerController;
+use App\Http\Controllers\Reports\Settings\ReportSettingController;
 use App\Http\Controllers\Settings\AcademicPeriodController;
 use App\Http\Middleware\AuthorizeAppAccess;
 use App\Http\Middleware\ShareAcademicPeriod;
@@ -232,6 +234,26 @@ Route::middleware(['auth', AuthorizeAppAccess::class, ShareAcademicPeriod::class
             Route::post('/generate-descriptions', 'generateDescriptions')->name('generate-descriptions');
             Route::get('/{member}/confirm-delete', 'confirmDelete')->name('confirm-delete');
             Route::delete('/{member}', 'destroy')->name('destroy');
+        });
+    });
+
+    Route::prefix('reports')->name('reports.')->group(function () {
+
+        // Pengaturan rapor (per semester)
+        Route::prefix('settings')->name('settings.')->controller(ReportSettingController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/create', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{setting}/edit', 'edit')->name('edit');
+            Route::put('/{setting}', 'update')->name('update');
+            Route::get('/{setting}/delete', 'confirmDelete')->name('confirm-delete');
+            Route::delete('/{setting}', 'destroy')->name('destroy');
+        });
+
+        // Daftar nilai / leger
+        Route::prefix('results')->name('results.')->controller(LegerController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/{classGroup}/pdf', 'pdf')->name('pdf');
         });
     });
 });
