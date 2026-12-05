@@ -17,6 +17,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Classes\Classes\ClassGroupController;
 use App\Http\Controllers\Classes\Classes\ClassGroupStudentController;
 use App\Http\Controllers\Classes\Classes\ClassGroupTeacherController;
+use App\Http\Controllers\Classes\Classes\StudentProfileController;
 use App\Http\Controllers\Classes\Teachers\ReligionTeacherController;
 use App\Http\Controllers\Home\HomeController;
 use App\Http\Controllers\Homeroom\HomeroomStudentController;
@@ -76,12 +77,7 @@ Route::middleware(['auth', AuthorizeAppAccess::class, ShareAcademicPeriod::class
         Route::post('/reset', 'reset')->name('reset');
     });
 
-    // ----------------------------------------------------------------------
     // Profil Saya (users.profile.*)
-    // Tempel di bagian "A. UMUM" (di luar grup can:manage-rapor, tetapi tetap di dalam grup
-    // auth + AuthorizeAppAccess), karena semua pengguna Rapor boleh membuka profilnya sendiri.
-    // Tambahkan juga: use App\Http\Controllers\Users\Profile\ProfileController;
-    // ----------------------------------------------------------------------
     Route::prefix('users/profile')->name('users.profile.')->controller(ProfileController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/password', 'editPassword')->name('edit-password');
@@ -265,8 +261,6 @@ Route::middleware(['auth', AuthorizeAppAccess::class, ShareAcademicPeriod::class
                 Route::get('/{user}/revoke', 'confirmRevoke')->name('confirm-revoke');
                 Route::delete('/{user}/access', 'revokeAccess')->name('revoke-access');
             });
-
-            // Profil (users.profile.*) menyusul.
         });
     });
 
@@ -278,6 +272,18 @@ Route::middleware(['auth', AuthorizeAppAccess::class, ShareAcademicPeriod::class
     | (difilter di controller lewat RaporAccess / Policy).
     */
     Route::middleware('can:use-rapor')->group(function () {
+
+        // Data peserta didik: detail, data pribadi, orang tua/wali (modal HTMX).
+        // Hak per siswa dicek di controller lewat StudentPolicy (admin semua, wali kelas hanya rombelnya).
+        Route::prefix('students/{student}')->name('students.')->controller(StudentProfileController::class)->group(function () {
+            Route::get('/', 'show')->name('show');
+            Route::get('/personal/edit', 'editPersonal')->name('personal.edit');
+            Route::put('/personal', 'updatePersonal')->name('personal.update');
+
+            Route::get('/guardians', 'guardians')->name('guardians.index');
+            Route::put('/guardians', 'saveGuardians')->name('guardians.update');
+            Route::delete('/guardians/{guardian}', 'destroyGuardian')->name('guardians.destroy');
+        });
 
         // Kelas Ajar > Rombongan Belajar (guru mapel dan wali kelas: rombel yang diajar + input nilai akhir)
         Route::prefix('teaching/classes')->name('teaching.classes.')->controller(TeachingClassController::class)->group(function () {

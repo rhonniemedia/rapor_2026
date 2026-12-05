@@ -73,12 +73,14 @@
                         {{-- Tombol 1: View / Detail Peserta Didik --}}
                         <button type="button"
                             title="Detail Peserta Didik"
+                            @if ($student) hx-get="{{ route('students.show', $student->id) }}" hx-target="#modal-container" hx-select="unset" hx-swap="innerHTML" @endif
                             class="size-8 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:bg-primary/5 hover:text-primary hover:border-primary/30 transition-colors cursor-pointer">
                             <i data-lucide="eye" class="size-4 pointer-events-none"></i>
                         </button>
 
                         {{-- Tombol 2: Edit Dropdown (Data Pribadi & Data Orang Tua) --}}
-                        <div x-data="{
+                        @can('manageHomeroom', $classGroup)
+<div x-data="{
                                     openMenu: false,
                                     menuStyle: '',
                                     toggle() {
@@ -111,6 +113,7 @@
 
                             <template x-teleport="body">
                                 <div x-show="openMenu"
+                                    x-init="htmx.process($el)"
                                     x-transition.opacity.duration.150ms
                                     @click.outside="openMenu = false"
                                     @keydown.escape.window="openMenu = false"
@@ -120,6 +123,7 @@
 
                                     <button type="button"
                                         @click="openMenu = false"
+                                        @if ($student) hx-get="{{ route('students.personal.edit', $student->id) }}" hx-target="#modal-container" hx-select="unset" hx-swap="innerHTML" @endif
                                         class="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-foreground hover:bg-primary/5 hover:text-primary transition-colors cursor-pointer text-left">
                                         <i data-lucide="user-round-pen" class="size-4 text-primary shrink-0"></i>
                                         <span>Data Pribadi</span>
@@ -127,6 +131,7 @@
 
                                     <button type="button"
                                         @click="openMenu = false"
+                                        @if ($student) hx-get="{{ route('students.guardians.index', $student->id) }}" hx-target="#modal-container" hx-select="unset" hx-swap="innerHTML" @endif
                                         class="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-foreground hover:bg-primary/5 hover:text-primary transition-colors cursor-pointer text-left">
                                         <i data-lucide="users-round" class="size-4 text-primary shrink-0"></i>
                                         <span>Data Orang Tua</span>
@@ -134,6 +139,7 @@
                                 </div>
                             </template>
                         </div>
+@endcan
                     </div>
                 </x-ui.table.td>
             </tr>
@@ -188,11 +194,13 @@
                 <div class="inline-flex items-center gap-1.5 shrink-0">
                     <button type="button"
                         title="Detail Peserta Didik"
+                        @if ($student) hx-get="{{ route('students.show', $student->id) }}" hx-target="#modal-container" hx-select="unset" hx-swap="innerHTML" @endif
                         class="size-8 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:bg-primary/5 hover:text-primary hover:border-primary/30 transition-colors cursor-pointer">
                         <i data-lucide="eye" class="size-4 pointer-events-none"></i>
                     </button>
 
-                    <div x-data="{
+                    @can('manageHomeroom', $classGroup)
+<div x-data="{
                                 openMenu: false,
                                 menuStyle: '',
                                 toggle() {
@@ -225,6 +233,7 @@
 
                         <template x-teleport="body">
                             <div x-show="openMenu"
+                                    x-init="htmx.process($el)"
                                 x-transition.opacity.duration.150ms
                                 @click.outside="openMenu = false"
                                 @keydown.escape.window="openMenu = false"
@@ -234,6 +243,7 @@
 
                                 <button type="button"
                                     @click="openMenu = false"
+                                    @if ($student) hx-get="{{ route('students.personal.edit', $student->id) }}" hx-target="#modal-container" hx-select="unset" hx-swap="innerHTML" @endif
                                     class="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-foreground hover:bg-primary/5 hover:text-primary transition-colors cursor-pointer text-left">
                                     <i data-lucide="user-round-pen" class="size-4 text-primary shrink-0"></i>
                                     <span>Data Pribadi</span>
@@ -241,6 +251,7 @@
 
                                 <button type="button"
                                     @click="openMenu = false"
+                                    @if ($student) hx-get="{{ route('students.guardians.index', $student->id) }}" hx-target="#modal-container" hx-select="unset" hx-swap="innerHTML" @endif
                                     class="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-foreground hover:bg-primary/5 hover:text-primary transition-colors cursor-pointer text-left">
                                     <i data-lucide="users-round" class="size-4 text-primary shrink-0"></i>
                                     <span>Data Orang Tua</span>
@@ -248,6 +259,7 @@
                             </div>
                         </template>
                     </div>
+@endcan
                 </div>
             </div>
 

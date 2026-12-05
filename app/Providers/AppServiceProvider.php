@@ -5,9 +5,11 @@ namespace App\Providers;
 use App\Models\ClassGroup;
 use App\Models\Rapor\ExtracurricularSupervisor;
 use App\Models\Rapor\TeachingAssignment;
+use App\Models\Student;
 use App\Models\User;
 use App\Policies\ClassGroupPolicy;
 use App\Policies\ExtracurricularSupervisorPolicy;
+use App\Policies\StudentPolicy;
 use App\Policies\TeachingAssignmentPolicy;
 use App\Services\AcademicPeriod;
 use App\Services\Rapor\ClassContext;
@@ -29,6 +31,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Gate::policy(ClassGroup::class, ClassGroupPolicy::class);
         Gate::policy(TeachingAssignment::class, TeachingAssignmentPolicy::class);
+        Gate::policy(Student::class, StudentPolicy::class);
         Gate::policy(ExtracurricularSupervisor::class, ExtracurricularSupervisorPolicy::class);
 
         // Rights that are not tied to one object.
