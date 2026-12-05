@@ -5,11 +5,25 @@ $roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru
 $displayName = $user->staff?->name_with_title ?? $user->username;
 $initial = mb_strtoupper(mb_substr(trim($displayName), 0, 1));
 
+// Hak tampilan menu (pengaman sebenarnya tetap di route middleware dan policy).
+$isAdmin = in_array($raporRole ?? '', ['superadmin', 'admin'], true);
+
+// Wali kelas = punya kelas perwalian pada semester yang sedang dipilih.
+$periodId = $currentAcademicPeriod->id ?? null;
+$isHomeroom = $periodId
+&& app(\App\Services\Rapor\RaporAccess::class)->homeroomClassGroups($user, (string) $periodId)->isNotEmpty();
+
+// Guru = punya penugasan mengajar (rombel x mapel) pada semester yang sedang dipilih (wali kelas juga bisa).
+$isTeacher = $periodId
+&& app(\App\Services\Rapor\RaporAccess::class)->teachingAssignments($user, (string) $periodId)->isNotEmpty();
+$canFillReport = $isAdmin || $isHomeroom; // guru mapel akan punya halaman sendiri
+
 /*
 | Definisi menu. Tambah / ubah menu cukup di sini.
 | 'match' = pola route untuk membuka grup otomatis
 | 'open' = paksa terbuka saat pertama dimuat
 | 'can' = (opsional) tampilkan item hanya jika true
+| Grup yang semua itemnya disembunyikan ('can' false) otomatis tidak tampil.
 */
 $menus = [
 [
@@ -22,49 +36,67 @@ $menus = [
 'label' => 'Master Akademik', 'icon' => 'graduation-cap',
 'match' => ['rapor.curricula.*', 'academics.subjects.*', 'academics.outcomes.*', 'academics.extracurriculars.*'],
 'items' => [
-['label' => 'Relasi Akademik', 'icon' => 'git-branch', 'href' => route('rapor.curricula.index'), 'match' => 'rapor.curricula.*'],
-['label' => 'Mata Pelajaran', 'icon' => 'book-open', 'href' => route('academics.subjects.index'), 'match' => 'academics.subjects.*'],
-['label' => 'Ekstrakurikuler', 'icon' => 'trophy', 'href' => route('academics.extracurriculars.index'), 'match' => 'academics.extracurriculars.*'],
-['label' => 'Capaian', 'icon' => 'target', 'href' => route('academics.outcomes.index'), 'match' => 'academics.outcomes.*'],
+['label' => 'Relasi Akademik', 'icon' => 'git-branch', 'href' => route('rapor.curricula.index'), 'match' => 'rapor.curricula.*', 'can' => $isAdmin],
+['label' => 'Mata Pelajaran', 'icon' => 'book-open', 'href' => route('academics.subjects.index'), 'match' => 'academics.subjects.*', 'can' => $isAdmin],
+['label' => 'Ekstrakurikuler', 'icon' => 'trophy', 'href' => route('academics.extracurriculars.index'), 'match' => 'academics.extracurriculars.*', 'can' => $isAdmin],
+['label' => 'Capaian', 'icon' => 'target', 'href' => route('academics.outcomes.index'), 'match' => 'academics.outcomes.*', 'can' => $isAdmin],
 ],
 ],
 [
+// Khusus admin: kelola rombel dan penugasan guru.
 'label' => 'Rombongan Belajar', 'icon' => 'users-round', 'match' => ['classes.*'],
 'items' => [
-['label' => 'Daftar Pendidik', 'icon' => 'user-round-check', 'href' => route('classes.teachers.index'), 'match' => 'classes.teachers.*'],
-['label' => 'Daftar Rombel', 'icon' => 'users', 'href' => route('classes.classes.index'), 'match' => 'classes.classes.*'],
+['label' => 'Daftar Pendidik', 'icon' => 'user-round-check', 'href' => route('classes.teachers.index'), 'match' => 'classes.teachers.*', 'can' => $isAdmin],
+['label' => 'Daftar Rombel', 'icon' => 'users', 'href' => route('classes.classes.index'), 'match' => 'classes.classes.*', 'can' => $isAdmin],
+],
+],
+[
+// Khusus wali kelas: hanya muncul bila punya kelas perwalian di semester terpilih.
+'label' => 'Kelas Binaan', 'icon' => 'school', 'match' => ['homeroom.*'],
+'items' => [
+['label' => 'Data Pelajar', 'icon' => 'users', 'href' => route('homeroom.students.index'), 'match' => 'homeroom.students.*', 'can' => $isHomeroom],
 ],
 ],
 [
 'label' => 'Pengisian Rapor', 'icon' => 'pencil-line', 'match' => ['assessment.*'],
 'items' => [
-['label' => 'Nilai Akhir', 'icon' => 'clipboard-list', 'href' => route('assessment.grades.index'), 'match' => 'assessment.grades.*'],
-['label' => 'Kokurikuler', 'icon' => 'notebook-pen', 'href' => route('assessment.cocurricular.index'), 'match' => 'assessment.cocurricular.*'],
-['label' => 'Kehadiran', 'icon' => 'calendar-check', 'href' => route('assessment.attendance.index'), 'match' => 'assessment.attendance.*'],
-['label' => 'Catatan Wali Kelas', 'icon' => 'message-square-text', 'href' => route('assessment.remarks.index'), 'match' => 'assessment.remarks.*'],
-['label' => 'Ekstrakurikuler', 'icon' => 'medal', 'href' => route('assessment.activities.index'), 'match' => 'assessment.activities.*'],
+['label' => 'Nilai Akhir', 'icon' => 'clipboard-list', 'href' => route('assessment.grades.index'), 'match' => 'assessment.grades.*', 'can' => $canFillReport],
+['label' => 'Kokurikuler', 'icon' => 'notebook-pen', 'href' => route('assessment.cocurricular.index'), 'match' => 'assessment.cocurricular.*', 'can' => $canFillReport],
+['label' => 'Kehadiran', 'icon' => 'calendar-check', 'href' => route('assessment.attendance.index'), 'match' => 'assessment.attendance.*', 'can' => $canFillReport],
+['label' => 'Catatan Wali Kelas', 'icon' => 'message-square-text', 'href' => route('assessment.remarks.index'), 'match' => 'assessment.remarks.*', 'can' => $canFillReport],
+['label' => 'Ekstrakurikuler', 'icon' => 'medal', 'href' => route('assessment.activities.index'), 'match' => 'assessment.activities.*', 'can' => $canFillReport],
+],
+],
+[
+// Untuk semua guru yang punya penugasan mengajar di semester terpilih (termasuk wali kelas).
+'label' => 'Kelas Ajar', 'icon' => 'presentation', 'match' => ['teaching.*'],
+'items' => [
+['label' => 'Rombongan Belajar', 'icon' => 'users-round', 'href' => route('teaching.classes.index'), 'match' => 'teaching.classes.*', 'can' => $isTeacher],
 ],
 ],
 [
 'label' => 'Finalisasi', 'icon' => 'badge-check', 'match' => ['reports.*'],
 'items' => [
-['label' => 'Konfigurasi', 'icon' => 'settings-2', 'href' => route('reports.settings.index'), 'match' => 'reports.settings.*'],
-['label' => 'Daftar Nilai', 'icon' => 'list-checks', 'href' => route('reports.results.index'), 'match' => 'reports.results.*'],
-['label' => 'Cetak Rapor', 'icon' => 'printer', 'href' => route('reports.printing.index'), 'match' => 'reports.printing.*'],
+['label' => 'Konfigurasi', 'icon' => 'settings-2', 'href' => route('reports.settings.index'), 'match' => 'reports.settings.*', 'can' => $isAdmin],
+['label' => 'Daftar Nilai', 'icon' => 'list-checks', 'href' => route('reports.results.index'), 'match' => 'reports.results.*', 'can' => $canFillReport],
+['label' => 'Cetak Rapor', 'icon' => 'printer', 'href' => route('reports.printing.index'), 'match' => 'reports.printing.*', 'can' => $canFillReport],
 ],
 ],
 [
-'label' => 'Pengguna', 'icon' => 'user-cog', 'match' => ['users.*', 'profile.*'],
+'label' => 'Pengguna', 'icon' => 'user-cog', 'match' => ['users.*'],
 'items' => [
-['label' => 'Daftar Pengguna', 'icon' => 'layout-list', 'href' => '#', 'match' => 'users.*', 'can' => ($raporRole ?? '') === 'superadmin'],
-['label' => 'Profil Saya', 'icon' => 'user-round-pen', 'href' => '#', 'match' => 'profile.*'],
+['label' => 'Daftar Pengguna', 'icon' => 'layout-list', 'href' => route('users.users.index'), 'match' => 'users.users.*', 'can' => ($raporRole ?? '') === 'superadmin'],
+['label' => 'Profil Saya', 'icon' => 'user-round-pen', 'href' => route('users.profile.index'), 'match' => 'users.profile.*'],
 ],
 ],
 ];
+
+// 1) Saring item per 'can', 2) tandai grup aktif, 3) buang grup yang kosong.
 foreach ($menus as $k => $m) {
 $menus[$k]['items'] = array_values(array_filter($m['items'], fn ($i) => $i['can'] ?? true));
 $menus[$k]['active'] = request()->routeIs(...$m['match']);
 }
+$menus = array_values(array_filter($menus, fn ($m) => ! empty($m['items'])));
 @endphp
 <aside
     class="fixed inset-y-0 left-0 z-50 flex h-screen w-[280px] shrink-0 flex-col overflow-hidden border-r border-border bg-stone-50 transition-transform duration-300 ease-in-out"

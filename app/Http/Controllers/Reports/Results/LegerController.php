@@ -10,7 +10,6 @@ use App\Services\Rapor\LegerService;
 use App\Services\Rapor\RaporAccess;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class LegerController extends Controller
@@ -33,6 +32,11 @@ class LegerController extends Controller
         $selectedId = trim((string) $request->query('class_group_id', ''));
         if (! collect($options)->contains('value', $selectedId)) {
             $selectedId = '';
+        }
+
+        // Non-admin (wali kelas) dengan satu rombel langsung diarahkan ke rombelnya.
+        if ($selectedId === '' && count($options) === 1 && ! $this->access->isAdmin($user)) {
+            $selectedId = $options[0]['value'];
         }
 
         $group = null;
@@ -69,7 +73,7 @@ class LegerController extends Controller
 
         if ($data['meta']['setting'] === null) {
             return redirect()
-                ->route('reports.settings.index')
+                ->route($this->access->isAdmin($user) ? 'reports.settings.index' : 'reports.results.index')
                 ->with('warning', 'Pengaturan rapor untuk semester ini belum dibuat.');
         }
 
@@ -83,8 +87,7 @@ class LegerController extends Controller
     /**
      * Hak akses pada satu rombel:
      *  - admin / superadmin / wali kelas rombel itu : leger lengkap
-     *  - guru mapel                                  : hanya mapel yang ia ajar, tanpa JML/RATA/PRKT/KK/kehadiran
-     *  - lainnya                                     : null (ditolak)
+     *  - lainnya                                     : null (ditolak; guru mapel punya halaman sendiri)
      *
      * @return array{full: bool, subjects: array<int,string>|null}|null
      */
@@ -94,13 +97,7 @@ class LegerController extends Controller
             return ['full' => true, 'subjects' => null];
         }
 
-        $subjectIds = DB::table('rapor_teaching_assignments')
-            ->where('staff_id', $user->staff_id)
-            ->where('class_group_id', $group->id)
-            ->pluck('subject_id')
-            ->all();
-
-        return $subjectIds === [] ? null : ['full' => false, 'subjects' => $subjectIds];
+        return null;
     }
 
     /** Rombel semester yang sedang dilihat, dibatasi sesuai hak akses pengguna. */
@@ -113,13 +110,7 @@ class LegerController extends Controller
         $query = ClassGroup::query()->with('concentration')->where('semester_id', $semesterId);
 
         if (! $this->access->isAdmin($user)) {
-            $ids = $this->access->homeroomClassGroups($user, $semesterId)->pluck('id')
-                ->merge($this->access->teachingAssignments($user, $semesterId)->pluck('class_group_id'))
-                ->unique()
-                ->values()
-                ->all();
-
-            $query->whereIn('id', $ids);
+            $query->whereIn('id', $this->access->homeroomClassGroups($user, $semesterId)->pluck('id')->all());
         }
 
         return $query

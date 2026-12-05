@@ -29,7 +29,11 @@ $lowScoreLimit = 75;
             <p class="font-semibold">Pengaturan rapor semester ini belum dibuat.</p>
             <p class="mt-0.5 text-amber-700">
                 Kepala sekolah dan tanggal rapor belum ditetapkan, sehingga leger belum bisa dicetak.
+                @can('manage-rapor')
                 <a href="{{ route('reports.settings.index') }}" class="font-semibold underline">Buka Konfigurasi Rapor</a>
+                @else
+                Silakan hubungi admin untuk membuat pengaturan rapor.
+                @endcan
             </p>
         </div>
     </div>

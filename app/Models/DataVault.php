@@ -13,14 +13,33 @@ class DataVault extends Model
 
     protected $table = 'staff_data_vault';
 
-    protected $hidden = ['nip_encrypted', 'email_encrypted'];
+    protected $hidden = ['nip_encrypted', 'email_encrypted', 'phone_number_encrypted'];
 
     protected function casts(): array
     {
         return [
-            'nip_encrypted'      => 'encrypted',
-            'email_encrypted'    => 'encrypted',
-            'religion_encrypted' => 'encrypted',
+            'nip_encrypted'          => 'encrypted',
+            'email_encrypted'        => 'encrypted',
+            'phone_number_encrypted' => 'encrypted',
+            'religion_encrypted'     => 'encrypted',
         ];
+    }
+
+    /** Nomor telepon (didekripsi otomatis oleh cast). */
+    public function getPhoneNumberAttribute(): ?string
+    {
+        return $this->phone_number_encrypted;
+    }
+
+    /** NIP (didekripsi otomatis oleh cast). */
+    public function getNipAttribute(): ?string
+    {
+        return $this->nip_encrypted;
+    }
+
+    /** Email (didekripsi otomatis oleh cast). */
+    public function getEmailAttribute(): ?string
+    {
+        return $this->email_encrypted;
     }
 }

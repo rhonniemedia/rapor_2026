@@ -10,6 +10,7 @@
         </p>
     </div>
     @else
+    @unless ($workspaceLocked ?? false)
     {{-- ============ 1. KARTU FILTER ROMBEL & MATA PELAJARAN ============ --}}
     <div class="bg-white rounded-2xl border border-border p-4 sm:p-5 md:p-6 shadow-2xs">
         <div class="flex items-start sm:items-center gap-3 sm:gap-3.5 min-w-0 mb-5">
@@ -171,6 +172,7 @@
         </div>
         @endif
     </div>
+    @endunless
 
     {{-- ============ 2. KARTU TABEL DAFTAR NILAI SISWA ============ --}}
     @if ($selectedClassGroup && $selectedAssignment)
@@ -218,7 +220,7 @@
                     hx-target="#grades-workspace"
                     hx-select="#grades-workspace"
                     hx-swap="outerHTML"
-                    hx-push-url="true"
+                    hx-push-url="{{ ($workspaceLocked ?? false) ? 'false' : 'true' }}"
                     class="relative flex-1 sm:w-64 xl:w-72 flex items-center">
                     <input type="hidden" name="class_group_id" value="{{ $selectedClassGroupId }}">
                     <input type="hidden" name="teaching_assignment_id" value="{{ $selectedAssignmentId }}">
@@ -239,7 +241,7 @@
                         hx-target="#grades-workspace"
                         hx-select="#grades-workspace"
                         hx-include="closest form"
-                        hx-push-url="true"
+                        hx-push-url="{{ ($workspaceLocked ?? false) ? 'false' : 'true' }}"
                         class="h-10 sm:h-11 w-full bg-white border rounded-xl pl-10 pr-9 text-xs sm:text-sm focus:outline-none focus:border-primary transition-all"
                         :class="searchQuery.length > 0 ? 'border-primary/60 text-foreground font-medium' : 'border-border text-foreground'">
 

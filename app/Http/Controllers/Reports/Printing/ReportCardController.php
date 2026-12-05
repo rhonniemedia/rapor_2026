@@ -35,6 +35,11 @@ class ReportCardController extends Controller
             $selectedId = '';
         }
 
+        // Wali kelas dengan satu rombel langsung diarahkan ke rombelnya.
+        if ($selectedId === '' && count($options) === 1 && ! $this->access->isAdmin($user)) {
+            $selectedId = $options[0]['value'];
+        }
+
         $view = $request->query('view') === 'content' ? 'content' : 'cover';
 
         $group = null;
@@ -90,7 +95,7 @@ class ReportCardController extends Controller
 
         if (! $data['has_setting']) {
             return redirect()
-                ->route('reports.settings.index')
+                ->route($this->access->isAdmin($user) ? 'reports.settings.index' : 'reports.printing.index')
                 ->with('warning', 'Pengaturan rapor untuk semester ini belum dibuat.');
         }
 

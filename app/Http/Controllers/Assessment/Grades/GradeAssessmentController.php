@@ -378,7 +378,12 @@ class GradeAssessmentController extends Controller
             }
         }
 
+        // Dibuka dari halaman Kelas Ajar? (request pertama lewat atribut, request HTMX lanjutan lewat HX-Current-URL)
+        $workspaceLocked = (bool) $request->attributes->get('workspaceLocked', false)
+            || str_contains((string) $request->header('HX-Current-URL'), '/teaching/classes/');
+
         return [
+            'workspaceLocked'      => $workspaceLocked,
             'semester'             => $semester,
             'classGroups'          => $classGroups,
             'assignments'          => $assignments,
@@ -403,15 +408,10 @@ class GradeAssessmentController extends Controller
                 return collect();
             }
 
+            // Non-admin: kelas perwaliannya, atau kelas tempat ia mengampu mapel.
             $query->where(function (Builder $q) use ($staffId) {
-                $q->whereHas('teachingAssignments', fn(Builder $ta) => $ta->where('staff_id', $staffId))
-                    ->orWhere(function (Builder $hr) use ($staffId) {
-                        $hr->where('homeroom_teacher_id', $staffId)
-                            ->whereHas('teachingAssignments', function (Builder $ta) {
-                                $ta->whereNull('staff_id')
-                                    ->whereHas('subject', fn(Builder $s) => $s->where('is_religion_subject', true));
-                            });
-                    });
+                $q->where('homeroom_teacher_id', $staffId)
+                    ->orWhereHas('teachingAssignments', fn(Builder $ta) => $ta->where('staff_id', $staffId));
             });
         }
 
@@ -434,18 +434,10 @@ class GradeAssessmentController extends Controller
                 return collect();
             }
 
-            $isHomeroom = $classGroup->homeroom_teacher_id === $staffId;
-
-            $query->where(function (Builder $q) use ($staffId, $isHomeroom) {
-                $q->where('staff_id', $staffId);
-
-                if ($isHomeroom) {
-                    $q->orWhere(function (Builder $fallback) {
-                        $fallback->whereNull('staff_id')
-                            ->whereHas('subject', fn(Builder $s) => $s->where('is_religion_subject', true));
-                    });
-                }
-            });
+            // Wali kelas mengelola semua mapel di kelasnya; guru lain hanya mapel yang ia ampu.
+            if ($classGroup->homeroom_teacher_id !== $staffId) {
+                $query->where('staff_id', $staffId);
+            }
         }
 
         return $query->get()
@@ -482,15 +474,12 @@ class GradeAssessmentController extends Controller
             return null;
         }
 
-        if ($assignment->staff_id === $staffId) {
+        // Wali kelas rombel ini (semua mapel), atau guru pengampu penugasan ini.
+        if ($assignment->classGroup->homeroom_teacher_id === $staffId || $assignment->staff_id === $staffId) {
             return $assignment;
         }
 
-        $isHomeroomFallback = $assignment->classGroup->homeroom_teacher_id === $staffId
-            && $assignment->staff_id === null
-            && (bool) $assignment->subject->is_religion_subject;
-
-        return $isHomeroomFallback ? $assignment : null;
+        return null;
     }
 
     protected function eligibleStudents(ClassGroup $classGroup, Subject $subject): Collection
