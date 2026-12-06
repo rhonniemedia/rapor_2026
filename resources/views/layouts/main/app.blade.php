@@ -2,47 +2,88 @@
 <html lang="id">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>e-Rapor - @yield('title', 'Beranda')</title>
+
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+    <style>
+        /* Mencegah elemen Alpine berkedip sebelum dimuat */
+        [x-cloak] {
+            display: none !important;
+        }
+    </style>
     @stack('head')
 </head>
 
-<body class="bg-muted font-sans text-foreground antialiased" x-data="{ sidebarOpen: false }">
+<body class="font-sans bg-white text-foreground antialiased min-h-screen overflow-x-hidden"
+    x-data="{ sidebarOpen: false }"
+    :class="sidebarOpen ? 'overflow-hidden' : ''">
 
-    <x-layout.app-sidebar />
+    <!-- Overlay mobile -->
+    <div class="fixed inset-0 bg-black/80 z-40 lg:hidden"
+        x-show="sidebarOpen" x-transition.opacity @click="sidebarOpen = false" style="display:none"></div>
 
-    {{-- Backdrop for the mobile sidebar --}}
-    <div x-show="sidebarOpen" x-cloak x-transition.opacity class="fixed inset-0 z-40 bg-black/40 lg:hidden" @click="sidebarOpen = false"></div>
+    <div class="flex h-screen max-h-screen flex-1 bg-muted overflow-hidden">
 
-    <main class="flex-1 lg:ml-[280px] flex flex-col bg-white min-h-screen overflow-x-hidden">
+        <!-- ══ SIDEBAR ══ -->
+        <x-layout.app-sidebar />
 
-        <!-- Topbar -->
-        <x-layout.app-topbar />
+        <!-- ══ MAIN ══ -->
+        <main class="flex-1 lg:ml-[280px] flex flex-col bg-white min-h-screen overflow-x-hidden">
 
-        <!-- Content -->
-        @yield('content')
-        <!-- end content -->
+            <!-- Topbar (sticky: tetap di atas saat konten digulir) -->
+            <x-layout.app-topbar />
 
-    </main>
+            <!-- Content -->
+            @yield('content')
+            <!-- end content -->
 
-    {{-- Global SweetAlert + target of htmx modals (loaded with hx-get into this container) --}}
-    <x-ui.sweet-alert />
+        </main>
+    </div>
+
+    {{-- Target modal htmx (dimuat dengan hx-get ke container ini) --}}
     <div id="modal-container"></div>
 
+    {{-- Panggil komponen loading overlay --}}
+    <x-ui.loading-overlay />
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-6 right-6 z-[400] flex items-center gap-3 px-4 py-3 rounded-xl text-white text-sm font-semibold shadow-xl transition-all duration-300 translate-y-20 opacity-0 pointer-events-none">
+        <i data-lucide="circle-check" class="size-4 shrink-0"></i>
+        <span id="toastMsg">Berhasil</span>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
     <script>
-        // Bridge: a controller answers an htmx request with the header HX-Trigger {"showAlert": {...}}.
-        document.body.addEventListener('showAlert', (event) => {
-            const detail = event.detail?.value ?? event.detail ?? {}
-            window.ShowAlert?.({
-                type: detail.icon || detail.type || 'info',
-                title: detail.title || '',
-                message: detail.text || detail.message || '',
-            })
-        })
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.lucide) lucide.createIcons();
+
+            // Re-render lucide setiap kali HTMX selesai load konten
+            document.body.addEventListener('htmx:afterSwap', () => {
+                if (window.lucide) lucide.createIcons();
+            });
+
+            // Jembatan global: event 'showAlert' yang dikirim controller lewat header
+            // HX-Trigger (mis. dari respons store/update/destroy) diteruskan ke
+            // komponen SweetAlert global (window.ShowAlert).
+            // Berlaku untuk semua halaman/partial, tidak perlu didaftarkan ulang.
+            document.body.addEventListener('showAlert', (event) => {
+                const detail = event.detail?.value ?? event.detail ?? {};
+                window.ShowAlert?.({
+                    type: detail.icon || detail.type || 'info',
+                    title: detail.title || '',
+                    message: detail.text || detail.message || '',
+                });
+            });
+        });
     </script>
+
+    <x-ui.sweet-alert />
+
     @stack('scripts')
 </body>
 

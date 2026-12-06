@@ -2,95 +2,111 @@
 
 @section('title', 'Beranda')
 @section('page_title', 'Beranda')
+@section('page_subtitle', 'Ringkasan pengisian rapor')
 
 @section('content')
-    <div class="mx-auto flex max-w-6xl flex-col gap-6">
+@php
+$user = auth()->user();
+$displayName = $user->staff?->name ?? $user->username ?? 'Pengguna';
+$roleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru'][$role ?? ''] ?? '';
+$semesterLabel = $semester
+? ($semester->academicYear?->name ?? '-') . ', semester ' . \App\Models\Rapor\ReportSetting::typeLabel($semester->type)
+: null;
 
-        @unless ($semester)
-            <div class="rounded-2xl border border-border bg-white p-8 text-center text-secondary">
-                Belum ada semester aktif pada data master. Hubungi administrator.
+$hasHomeroom = ! empty($homeroom);
+$hasTeaching = ! empty($teacher);
+
+$subtitle = $isAdmin
+? 'Pantau kelengkapan pengisian rapor seluruh rombel pada semester ini.'
+: ($hasHomeroom
+? 'Pantau dan lengkapi pengisian rapor pada rombel yang Anda walikan.'
+: 'Lanjutkan pengisian nilai pada kelas yang Anda ampu.');
+@endphp
+
+<div class="w-full space-y-6 px-5 py-6 md:px-8 md:py-8">
+
+    {{-- Sambutan --}}
+    <section class="relative overflow-hidden rounded-3xl bg-[#BE1E3C] px-6 py-7 text-white md:px-10 md:py-9">
+        <span class="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full border-[28px] border-white/10"></span>
+        <span class="pointer-events-none absolute -bottom-28 right-24 size-64 rounded-full border-[22px] border-white/10"></span>
+
+        <div class="relative flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+            <div class="max-w-xl">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur">
+                        <i data-lucide="calendar" class="size-3.5"></i>
+                        {{ now()->locale('id')->isoFormat('dddd, D MMMM Y') }}
+                    </span>
+                    @if ($semesterLabel)
+                    <span class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur">
+                        <i data-lucide="graduation-cap" class="size-3.5"></i>
+                        {{ $semesterLabel }}
+                    </span>
+                    @endif
+                </div>
+
+                <h1 class="mt-4 text-2xl font-bold leading-tight tracking-tight md:text-4xl">Selamat datang, {{ $displayName }}</h1>
+                <p class="mt-2 text-sm leading-relaxed text-white/85 md:text-base">{{ $subtitle }}</p>
             </div>
-        @else
-            <div class="rounded-2xl border border-border bg-white p-6">
-                <p class="text-sm text-secondary">Semester yang sedang dilihat</p>
-                <p class="mt-1 text-xl font-bold">{{ $semester->label }}</p>
+
+            <div class="grid grid-cols-2 gap-2 md:flex md:items-center md:gap-3">
+                @if ($isAdmin)
+                <a href="{{ route('reports.results.index') }}"
+                    class="inline-flex items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-foreground transition hover:bg-white/90">
+                    <i data-lucide="list-checks" class="size-4"></i>
+                    Daftar Nilai
+                </a>
+                <a href="{{ route('reports.printing.index') }}"
+                    class="inline-flex items-center justify-center gap-2 rounded-full bg-white/15 px-5 py-3 text-sm font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/25">
+                    <i data-lucide="printer" class="size-4"></i>
+                    Cetak Rapor
+                </a>
+                @else
+                <a href="{{ route('assessment.grades.index') }}"
+                    class="inline-flex items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-foreground transition hover:bg-white/90">
+                    <i data-lucide="clipboard-list" class="size-4"></i>
+                    Isi Nilai Akhir
+                </a>
+                @if ($hasHomeroom)
+                <a href="{{ route('reports.printing.index') }}"
+                    class="inline-flex items-center justify-center gap-2 rounded-full bg-white/15 px-5 py-3 text-sm font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/25">
+                    <i data-lucide="printer" class="size-4"></i>
+                    Cetak Rapor
+                </a>
+                @endif
+                @endif
             </div>
+        </div>
+    </section>
 
-            {{-- Admin overview --}}
-            @if ($isAdmin && $stats)
-                <div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
-                    @foreach ([
-                        ['Rombel', $stats['class_groups'], 'layout-grid'],
-                        ['Siswa', $stats['students'], 'users'],
-                        ['Penugasan guru', $stats['assignments'], 'clipboard-list'],
-                        ['Tanpa guru', $stats['assignments_without_teacher'], 'user-x'],
-                        ['Nilai tercatat', $stats['scores'], 'graduation-cap'],
-                    ] as [$label, $value, $icon])
-                        <div class="rounded-2xl border border-border bg-white p-5">
-                            <i data-lucide="{{ $icon }}" class="size-5 text-secondary"></i>
-                            <p class="mt-3 text-2xl font-bold">{{ number_format($value, 0, ',', '.') }}</p>
-                            <p class="text-xs text-secondary">{{ $label }}</p>
-                        </div>
-                    @endforeach
-                </div>
-            @endif
-
-            {{-- A user without a staff record has no working menu --}}
-            @if (! $isAdmin && ! $hasStaff)
-                <div class="rounded-2xl border border-warning bg-warning-light p-6 text-sm text-warning-dark">
-                    Akun Anda belum terhubung dengan data staf, sehingga belum ada menu yang dapat digunakan.
-                    Hubungi administrator sekolah.
-                </div>
-            @endif
-
-            {{-- Homeroom classes --}}
-            @if ($homeroom->isNotEmpty())
-                <section class="rounded-2xl border border-border bg-white p-6">
-                    <h3 class="mb-4 font-bold">Kelas yang Anda walikan</h3>
-                    <div class="flex flex-wrap gap-2">
-                        @foreach ($homeroom as $classGroup)
-                            <span class="rounded-xl bg-primary/10 px-4 py-2 text-sm font-semibold text-primary">{{ $classGroup->name }}</span>
-                        @endforeach
-                    </div>
-                </section>
-            @endif
-
-            {{-- Subjects taught --}}
-            @if ($teaching->isNotEmpty())
-                <section class="rounded-2xl border border-border bg-white p-6">
-                    <h3 class="mb-4 font-bold">Mapel yang Anda ajar</h3>
-                    <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                        @foreach ($teaching as $className => $assignments)
-                            <div class="rounded-xl bg-muted p-4">
-                                <p class="font-semibold">{{ $className }}</p>
-                                <ul class="mt-2 list-inside list-disc text-sm text-secondary">
-                                    @foreach ($assignments as $assignment)
-                                        <li>{{ $assignment->subject_name }}</li>
-                                    @endforeach
-                                </ul>
-                            </div>
-                        @endforeach
-                    </div>
-                </section>
-            @endif
-
-            {{-- Extracurriculars supervised --}}
-            @if ($supervised->isNotEmpty())
-                <section class="rounded-2xl border border-border bg-white p-6">
-                    <h3 class="mb-4 font-bold">Ekstrakurikuler yang Anda bina</h3>
-                    <div class="flex flex-wrap gap-2">
-                        @foreach ($supervised as $extracurricular)
-                            <span class="rounded-xl bg-muted px-4 py-2 text-sm font-semibold">{{ $extracurricular->name }}</span>
-                        @endforeach
-                    </div>
-                </section>
-            @endif
-
-            @if (! $isAdmin && $hasStaff && $teaching->isEmpty() && $homeroom->isEmpty() && $supervised->isEmpty())
-                <div class="rounded-2xl border border-border bg-white p-8 text-center text-sm text-secondary">
-                    Belum ada penugasan mengajar, perwalian kelas, atau pembinaan ekskul untuk Anda pada semester ini.
-                </div>
-            @endif
-        @endunless
+    @if (! $semester)
+    <div class="rounded-2xl border border-dashed border-border bg-slate-50/60 px-6 py-16 text-center">
+        <i data-lucide="calendar-x" class="mx-auto size-10 text-border"></i>
+        <p class="mt-3 text-sm font-semibold text-foreground">Semester belum dipilih</p>
+        <p class="mx-auto mt-1 max-w-md text-xs leading-relaxed text-secondary">Pilih tahun ajaran dan semester pada topbar untuk melihat ringkasan pengisian rapor.</p>
     </div>
+
+    @elseif ($isAdmin)
+    @include('pages.home.partials._admin')
+
+    @else
+    @if ($hasHomeroom)
+    @include('pages.home.partials._homeroom')
+    @endif
+
+    @if ($hasTeaching)
+    @include('pages.home.partials._teacher')
+    @endif
+
+    @if (! $hasHomeroom && ! $hasTeaching)
+    <div class="rounded-2xl border border-dashed border-border bg-slate-50/60 px-6 py-16 text-center">
+        <i data-lucide="inbox" class="mx-auto size-10 text-border"></i>
+        <p class="mt-3 text-sm font-semibold text-foreground">Belum ada kelas atau mata pelajaran</p>
+        <p class="mx-auto mt-1 max-w-md text-xs leading-relaxed text-secondary">
+            {{ $hasStaff ? 'Anda belum memiliki penugasan mengajar atau perwalian pada semester ini. Hubungi admin bila ini keliru.' : 'Akun Anda belum terhubung dengan data pegawai. Hubungi admin.' }}
+        </p>
+    </div>
+    @endif
+    @endif
+</div>
 @endsection

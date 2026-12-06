@@ -7,6 +7,7 @@ use App\Models\Rapor\Score;
 use App\Models\Rapor\TeachingAssignment;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
  * Kelas Ajar > Rombongan Belajar.
@@ -44,9 +45,58 @@ class TeachingClassController extends GradeAssessmentController
         $target = (int) $rows->sum('total');
         $filled = (int) $rows->sum('scored');
 
+        // Pencarian & filter. Ringkasan di atas tetap dihitung dari seluruh penugasan ($rows),
+        // sedangkan daftar yang tampil memakai hasil saring ($visible).
+        $q      = trim((string) $request->query('q', ''));
+        $status = in_array($request->query('status'), ['complete', 'partial', 'empty'], true)
+            ? $request->query('status')
+            : null;
+        $grade  = $request->filled('grade') ? (int) $request->query('grade') : null;
+
+        $gradeLevels = $rows
+            ->map(fn(array $r) => (int) $r['classGroup']->grade_level)
+            ->unique()->sort()->values();
+
+        $visible = $rows->filter(function (array $r) use ($q, $status, $grade) {
+            if ($q !== '') {
+                $haystack = mb_strtolower(implode(' ', [
+                    $r['classGroup']->display_name,
+                    $r['classGroup']->concentration?->name,
+                    $r['subject']->name,
+                ]));
+
+                if (! str_contains($haystack, mb_strtolower($q))) {
+                    return false;
+                }
+            }
+
+            if ($status === 'complete' && $r['percent'] < 100) return false;
+            if ($status === 'partial' && ! ($r['scored'] > 0 && $r['percent'] < 100)) return false;
+            if ($status === 'empty' && $r['scored'] > 0) return false;
+
+            if ($grade !== null && (int) $r['classGroup']->grade_level !== $grade) return false;
+
+            return true;
+        })->values();
+
+        // Paginasi dilakukan setelah progres dihitung dan disaring.
+        $perPage  = 10;
+        $lastPage = max(1, (int) ceil($visible->count() / $perPage));
+        $page     = min(max(1, LengthAwarePaginator::resolveCurrentPage()), $lastPage);
+
+        $paginated = new LengthAwarePaginator(
+            $visible->forPage($page, $perPage)->values(),
+            $visible->count(),
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
+
         return view('pages.teaching.classes.index', [
-            'semester' => $semester,
-            'rows'     => $rows,
+            'semester'    => $semester,
+            'rows'        => $paginated,
+            'gradeLevels' => $gradeLevels,
+            'filters'     => ['q' => $q, 'status' => $status, 'grade' => $grade],
             'summary'  => [
                 'assignments' => $rows->count(),
                 'complete'    => $rows->where('percent', '>=', 100)->count(),
