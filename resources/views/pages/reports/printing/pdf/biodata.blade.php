@@ -315,8 +315,8 @@
             </div>
 
             <div class="nis-section">
-                <p>NISN / NIS</p>
-                <div class="nis-murid">{{ $nisn ?? 'N/A' }} / {{ $nis ?? 'N/A' }}</div>
+                <p>NIS / NISN</p>
+                <div class="nis-murid">{{ $nis ?? 'N/A' }} / {{ $nisn ?? 'N/A' }}</div>
             </div>
 
             <div class="footer-section">
@@ -415,6 +415,69 @@
         </div>
 
         <div class="body-section">
+            @php
+            // ---------- Helper tampilan biodata ----------
+            $isiAda = fn($v) => filled($v) && trim((string) $v) !== '' && trim((string) $v) !== '-';
+
+            // Kapital semua (untuk nama orang tua / wali)
+            $kapital = fn($v) => $isiAda($v) ? mb_strtoupper(trim((string) $v), 'UTF-8') : '-';
+
+            // Rapikan nilai enum / string (mis. "pegawai_negeri" -> "Pegawai Negeri")
+            $rapikan = function ($v) use ($isiAda) {
+            if ($v instanceof \UnitEnum) {
+            if (method_exists($v, 'label')) {
+            return $v->label();
+            }
+            $v = $v instanceof \BackedEnum ? $v->value : $v->name;
+            }
+            if (! $isiAda($v)) {
+            return '-';
+            }
+            $v = trim((string) $v);
+            $v = str_replace(['_', '-'], ' ', $v);
+            // Hanya ubah jika semuanya huruf kecil (singkatan seperti PNS/TNI dibiarkan)
+            if ($v === mb_strtolower($v, 'UTF-8')) {
+            $v = mb_convert_case($v, MB_CASE_TITLE, 'UTF-8');
+            }
+            return $v;
+            };
+
+            // Anak ke -> Pertama, Kedua, ...
+            $urutan = [
+            1 => 'Pertama', 2 => 'Kedua', 3 => 'Ketiga', 4 => 'Keempat', 5 => 'Kelima',
+            6 => 'Keenam', 7 => 'Ketujuh', 8 => 'Kedelapan', 9 => 'Kesembilan', 10 => 'Kesepuluh',
+            11 => 'Kesebelas', 12 => 'Kedua Belas', 13 => 'Ketiga Belas', 14 => 'Keempat Belas', 15 => 'Kelima Belas',
+            ];
+            $anakKeNo = (int) preg_replace('/\D/', '', (string) ($anak_ke ?? ''));
+            $anakKeLabel = $anakKeNo > 0 ? $anakKeNo . ' (' . ($urutan[$anakKeNo] ?? 'Ke-' . $anakKeNo) . ')' : '-';
+
+            // Alamat peserta didik: desa/kelurahan, kecamatan, kabupaten
+            $desaKel = $kelurahan ?? $desa_kelurahan ?? $desa ?? null;
+            $kec = $kecamatan ?? null;
+            $kab = $kabupaten ?? $kota_kabupaten ?? $kota ?? null;
+            $alamatSiswa = collect([
+            $isiAda($desaKel) ? trim((string) $desaKel) : null,
+            $isiAda($kec) ? trim((string) $kec) : null,
+            $isiAda($kab) ? trim((string) $kab) : null,
+            ])->filter()->implode(', ');
+            if ($alamatSiswa === '') {
+            $alamatSiswa = '-';
+            }
+
+            // Diterima di kelas: X (Sepuluh), XI (Sebelas), XII (Dua Belas)
+            $kelasRaw = strtoupper(trim((string) ($diterima_di_kelas ?? '')));
+            $kelasMap = [
+            '10' => 'X (Sepuluh)', 'X' => 'X (Sepuluh)',
+            '11' => 'XI (Sebelas)', 'XI' => 'XI (Sebelas)',
+            '12' => 'XII (Dua Belas)', 'XII' => 'XII (Dua Belas)',
+            '13' => 'XIII (Tiga Belas)', 'XIII' => 'XIII (Tiga Belas)',
+            ];
+            $kelasToken = preg_match('/^(XIII|XII|XI|X|13|12|11|10)\b/', $kelasRaw, $m) ? $m[1] : $kelasRaw;
+            $kelasLabel = $kelasMap[$kelasToken] ?? ($kelasRaw !== '' ? $kelasRaw : '-');
+
+            // Wali: jika tidak ada, semua diisi "-"
+            $adaWali = $isiAda($wali['nama'] ?? null);
+            @endphp
             <table class="section-identitas">
                 <tr>
                     <td style="width: 3%;">1.</td>
@@ -424,7 +487,7 @@
                 </tr>
                 <tr>
                     <td>2.</td>
-                    <td colspan="2">Nomor Induk/NISN</td>
+                    <td colspan="2">NIS/NISN</td>
                     <td>:</td>
                     <td>{{ $nis ?? 'N/A' }} / {{ $nisn ?? 'N/A' }}</td>
                 </tr>
@@ -450,19 +513,19 @@
                     <td>6.</td>
                     <td colspan="2">Status dalam Keluarga</td>
                     <td>:</td>
-                    <td>{{ ucwords(str_replace('-', ' ', $status_dalam_keluarga ?? 'N/A')) }}</td>
+                    <td>Anak Kandung</td>
                 </tr>
                 <tr>
                     <td>7.</td>
                     <td colspan="2">Anak ke</td>
                     <td>:</td>
-                    <td>{{ $anak_ke ?? 'N/A' }}</td>
+                    <td>{{ $anakKeLabel }}</td>
                 </tr>
                 <tr>
                     <td>8.</td>
                     <td colspan="2">Alamat Peserta Didik</td>
                     <td>:</td>
-                    <td>{{ $alamat ?? 'N/A' }}</td>
+                    <td>{{ $alamatSiswa }}</td>
                 </tr>
                 <tr>
                     <td>9.</td>
@@ -485,7 +548,7 @@
                 <tr>
                     <td colspan="2">Di kelas</td>
                     <td>:</td>
-                    <td>{{ $diterima_di_kelas ?? 'N/A' }}</td>
+                    <td>{{ $kelasLabel }}</td>
                 </tr>
                 <tr>
                     <td colspan="2">Pada tanggal</td>
@@ -500,13 +563,13 @@
                     <td style="width: 3%;">a.</td>
                     <td style="width: 30%;">Ayah</td>
                     <td>:</td>
-                    <td style="width: 64%;">{{ $ayah['nama'] ?? 'N/A' }}</td>
+                    <td style="width: 64%;">{{ $kapital($ayah['nama'] ?? null) }}</td>
                 </tr>
                 <tr>
                     <td>b.</td>
                     <td>Ibu</td>
                     <td>:</td>
-                    <td>{{ $ibu['nama'] ?? 'N/A' }}</td>
+                    <td>{{ $kapital($ibu['nama'] ?? null) }}</td>
                 </tr>
                 <tr>
                     <td rowspan="2">13.</td>
@@ -527,13 +590,13 @@
                     <td>a.</td>
                     <td>Ayah</td>
                     <td>:</td>
-                    <td>{{ $ayah['pekerjaan'] ?? 'N/A' }}</td>
+                    <td>{{ $rapikan($ayah['pekerjaan'] ?? null) }}</td>
                 </tr>
                 <tr>
                     <td>b.</td>
                     <td>Ibu</td>
                     <td>:</td>
-                    <td>{{ $ibu['pekerjaan'] ?? 'N/A' }}</td>
+                    <td>{{ $rapikan($ibu['pekerjaan'] ?? null) }}</td>
                 </tr>
                 <tr>
                     <td rowspan="5">15.</td>
@@ -543,25 +606,25 @@
                     <td>a.</td>
                     <td>Nama Wali</td>
                     <td>:</td>
-                    <td>{{ $wali['nama'] ?? '-' }}</td>
+                    <td>{{ $adaWali ? $kapital($wali['nama']) : '-' }}</td>
                 </tr>
                 <tr>
                     <td>b.</td>
                     <td>Nomor Telepon</td>
                     <td>:</td>
-                    <td>{{ $wali['telepon'] ?? '-' }}</td>
+                    <td>{{ $adaWali && $isiAda($wali['telepon'] ?? null) ? $wali['telepon'] : '-' }}</td>
                 </tr>
                 <tr>
                     <td>c.</td>
                     <td>Alamat</td>
                     <td>:</td>
-                    <td>{{ $wali['alamat'] ?? '-' }}</td>
+                    <td>{{ $adaWali && $isiAda($wali['alamat'] ?? null) ? $wali['alamat'] : '-' }}</td>
                 </tr>
                 <tr>
                     <td>d.</td>
                     <td>Pekerjaan</td>
                     <td>:</td>
-                    <td>{{ $wali['pekerjaan'] ?? '-' }}</td>
+                    <td>{{ $adaWali ? $rapikan($wali['pekerjaan'] ?? null) : '-' }}</td>
                 </tr>
             </table>
 

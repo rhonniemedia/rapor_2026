@@ -2,6 +2,7 @@
 
 namespace App\Services\Rapor;
 
+use App\Enums\Student\Profession;
 use App\Models\ClassGroup;
 use App\Models\CoreSchool;
 use App\Models\Data;
@@ -98,6 +99,9 @@ class ReportCardService
             'status_dalam_keluarga' => $student->family_status ?? '-',
             'anak_ke'               => $student->child_order ?: '-',
             'alamat'                => $this->address($vault),
+            'desa_kelurahan'        => $this->plain($vault?->village_encrypted) ?: '-',
+            'kecamatan'             => $this->plain($vault?->district_encrypted) ?: '-',
+            'kabupaten'             => $this->plain($vault?->regency_encrypted) ?: '-',
             'telepon'               => $this->plain($vault?->phone_number_encrypted) ?: '-',
             'sekolah_asal'          => $student->previous_school ?: '-',
             'diterima_di_kelas'     => $this->roman($entryGrade),
@@ -273,10 +277,40 @@ class ReportCardService
 
         return [
             'nama'      => $g->name ?: '-',
-            'pekerjaan' => (config("enums.pekerjaan.$job") ?? $job) ?: '-',
+            'pekerjaan' => $this->professionLabel($job),
             'telepon'   => $this->plain($g->vault?->phone_number_encrypted) ?: '-',
             'alamat'    => $this->plain($g->vault?->address_encrypted) ?: '-',
         ];
+    }
+
+    /** Label pekerjaan dari enum Profession (mis. "pns" -> "PNS"); nilai di luar enum dirapikan saja. */
+    private function professionLabel($job): string
+    {
+        if ($job instanceof Profession) {
+            return $job->label();
+        }
+
+        $job = trim((string) $job);
+
+        return Profession::tryFrom($job)?->label() ?? $this->properCase($job);
+    }
+
+    /** Rapikan teks yang seluruhnya huruf kecil (mis. "pegawai_swasta" -> "Pegawai Swasta"). */
+    private function properCase($value): string
+    {
+        $value = trim((string) $value);
+
+        if ($value === '' || $value === '-') {
+            return '-';
+        }
+
+        $value = trim(str_replace('_', ' ', $value));
+
+        if ($value === mb_strtolower($value)) {
+            return mb_convert_case($value, MB_CASE_TITLE, 'UTF-8');
+        }
+
+        return $value;
     }
 
     private function person(?Data $staff): array
