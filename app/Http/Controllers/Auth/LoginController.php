@@ -4,29 +4,28 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Rapor\LoginThrottle;
 use App\Services\Rapor\RaporAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 
 /**
  * Login with the shared accounts (same rules as PINTAR: e-mail, NIP or username).
  * Differences: every role of this app may log in (admin, superadmin AND user = teachers), failed
  * attempts are rate limited, and "remember me" does not exist (it would write to the shared users table).
+ *
+ * Rate limiting rules (5 per account, 60 per IP, 1 hour block) live in App\Services\Rapor\LoginThrottle,
+ * which the admin also uses to unblock an account from the user list.
  */
 class LoginController extends Controller
 {
-    private const MAX_ATTEMPTS = 5;
-    private const DECAY_SECONDS = 60;
-
     public function showLoginForm()
     {
         return view('pages.auth.login');
     }
 
-    public function authenticate(Request $request, RaporAccess $access)
+    public function authenticate(Request $request, RaporAccess $access, LoginThrottle $throttle)
     {
         $request->validate([
             'login_id' => ['required', 'string'],
@@ -34,14 +33,14 @@ class LoginController extends Controller
         ]);
 
         $loginId = trim($request->input('login_id'));
-        $throttleKey = Str::lower($loginId) . '|' . $request->ip();
+        $keys = $throttle->keys($loginId, $request->ip());
 
-        if (RateLimiter::tooManyAttempts($throttleKey, self::MAX_ATTEMPTS)) {
-            $seconds = RateLimiter::availableIn($throttleKey);
+        // 1. Already blocked? Reject before touching the database.
+        if ($throttle->isBlocked($keys)) {
+            $byIp = $throttle->isIpBlocked($keys);
+            $throttle->extendBlock($keys);
 
-            return back()->withErrors([
-                'login_id' => "Terlalu banyak percobaan masuk. Coba lagi dalam {$seconds} detik.",
-            ])->withInput($request->only('login_id'));
+            return $this->blockedResponse($request, $byIp);
         }
 
         $user = $this->findUser($loginId);
@@ -53,14 +52,19 @@ class LoginController extends Controller
                 ])->withInput($request->only('login_id'));
             }
 
-            RateLimiter::clear($throttleKey);
+            $throttle->recordSuccess($keys);
             Auth::login($user); // no "remember me": nothing is written to the users table
             $request->session()->regenerate();
 
             return redirect()->intended(route('home'));
         }
 
-        RateLimiter::hit($throttleKey, self::DECAY_SECONDS);
+        // 2. Failed attempt: count it (and start a block when a limit is reached).
+        $blocked = $throttle->recordFailure($keys, $user ? (string) $user->getKey() : null);
+
+        if ($blocked['user'] || $blocked['ip']) {
+            return $this->blockedResponse($request, $blocked['ip']);
+        }
 
         return back()->withErrors([
             'login_id' => 'Kredensial yang diberikan tidak cocok dengan data kami.',
@@ -74,6 +78,16 @@ class LoginController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
+    }
+
+    private function blockedResponse(Request $request, bool $byIp)
+    {
+        $message = $byIp
+            ? 'Terlalu banyak percobaan masuk dari jaringan Anda. Akses login diblokir selama 1 jam sejak percobaan terakhir.'
+            : 'Terlalu banyak percobaan masuk untuk akun ini. Akun diblokir selama 1 jam sejak percobaan terakhir. Hubungi admin untuk membuka blokir.';
+
+        return back()->withErrors(['login_id' => $message])
+            ->withInput($request->only('login_id'));
     }
 
     /** E-mail and NIP are matched on their SHA-256 hashes in the staff vault; anything else is a username. */

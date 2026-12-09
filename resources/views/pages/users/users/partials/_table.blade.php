@@ -9,10 +9,10 @@
     <x-ui.table>
         <thead>
             <tr class="border-b border-border text-left">
-                <x-ui.table.th width="w-[28%]" sub="Nama | Username" class="text-left">Pengguna</x-ui.table.th>
-                <x-ui.table.th width="w-[26%]" sub="Telepon | Email" class="text-left">Kontak</x-ui.table.th>
-                <x-ui.table.th width="w-[26%]" sub="Status | Role" class="text-left">Status</x-ui.table.th>
-                <x-ui.table.th width="w-[20%]" sub="Edit | Role | Sandi | Cabut" class="text-left">Aksi</x-ui.table.th>
+                <x-ui.table.th width="w-[30%]" sub="Nama | Username" class="text-left">Pengguna</x-ui.table.th>
+                <x-ui.table.th width="w-[30%]" sub="Telepon | Email" class="text-left">Kontak</x-ui.table.th>
+                <x-ui.table.th width="w-[30%]" sub="Status | Role" class="text-left">Status</x-ui.table.th>
+                <x-ui.table.th width="w-[10%]" sub="Kelola" class="text-left">Aksi</x-ui.table.th>
             </tr>
         </thead>
         <tbody class="divide-y divide-border border-b border-border text-left">
@@ -25,6 +25,7 @@
             $userRoles = $user->roles ?? collect();
             $isSelf = (string) $user->id === (string) $currentUserId;
             $canManage = $isSuperadmin || ! $userRoles->contains(fn ($r) => strtolower($r->name) === 'superadmin');
+            $isBlocked = in_array((string) $user->id, $blockedUserIds ?? [], true);
             @endphp
             <tr id="row-user-{{ $user->id }}" class="group transition-colors hover:bg-muted/40">
 
@@ -61,6 +62,12 @@
                         </span>
                         @endif
 
+                        @if ($isBlocked)
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-1 text-xs font-semibold">
+                            <i data-lucide="lock" class="size-3"></i>Terblokir
+                        </span>
+                        @endif
+
                         @forelse ($userRoles as $role)
                         <span class="inline-flex items-center rounded-full bg-primary/10 text-primary border border-primary/20 px-2.5 py-1 text-xs font-semibold capitalize">{{ $role->name }}</span>
                         @empty
@@ -72,45 +79,7 @@
                 {{-- Kolom 4: Aksi --}}
                 <x-ui.table.td class="text-left">
                     @if ($canManage)
-                    <div class="inline-flex items-center justify-start gap-1.5">
-                        <button type="button" title="Ubah Username"
-                            hx-get="{{ route('users.users.edit', $user->id) }}"
-                            hx-target="#modal-container"
-                            hx-select="unset"
-                            hx-swap="innerHTML"
-                            class="size-8 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:bg-primary/5 hover:text-primary hover:border-primary/30 transition-colors cursor-pointer">
-                            <i data-lucide="square-pen" class="size-4 pointer-events-none"></i>
-                        </button>
-
-                        <button type="button" title="Ubah Hak Akses"
-                            hx-get="{{ route('users.users.edit-role', $user->id) }}"
-                            hx-target="#modal-container"
-                            hx-select="unset"
-                            hx-swap="innerHTML"
-                            class="size-8 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:bg-primary/5 hover:text-primary hover:border-primary/30 transition-colors cursor-pointer">
-                            <i data-lucide="shield-check" class="size-4 pointer-events-none"></i>
-                        </button>
-
-                        <button type="button" title="Reset Kata Sandi"
-                            hx-get="{{ route('users.users.edit-password', $user->id) }}"
-                            hx-target="#modal-container"
-                            hx-select="unset"
-                            hx-swap="innerHTML"
-                            class="size-8 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:bg-primary/5 hover:text-primary hover:border-primary/30 transition-colors cursor-pointer">
-                            <i data-lucide="key-round" class="size-4 pointer-events-none"></i>
-                        </button>
-
-                        @unless ($isSelf)
-                        <button type="button" title="Cabut Akses Rapor"
-                            hx-get="{{ route('users.users.confirm-revoke', $user->id) }}"
-                            hx-target="#modal-container"
-                            hx-select="unset"
-                            hx-swap="innerHTML"
-                            class="size-8 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:bg-error/10 hover:text-error hover:border-error/30 transition-colors cursor-pointer">
-                            <i data-lucide="user-minus" class="size-4 pointer-events-none"></i>
-                        </button>
-                        @endunless
-                    </div>
+                    @include('pages.users.users.partials._action-menu', ['user' => $user, 'isSelf' => $isSelf, 'isBlocked' => $isBlocked])
                     @else
                     <span title="Hanya superadmin yang dapat mengelola akun ini" class="inline-flex items-center gap-1.5 text-xs text-secondary">
                         <i data-lucide="lock" class="size-3.5"></i> Dikunci
@@ -142,6 +111,7 @@
         $userRoles = $user->roles ?? collect();
         $isSelf = (string) $user->id === (string) $currentUserId;
         $canManage = $isSuperadmin || ! $userRoles->contains(fn ($r) => strtolower($r->name) === 'superadmin');
+        $isBlocked = in_array((string) $user->id, $blockedUserIds ?? [], true);
         @endphp
         <div id="card-user-{{ $user->id }}" class="px-5 py-4">
             <div class="flex items-start justify-between gap-3">
@@ -182,40 +152,7 @@
 
             <div class="mt-3 flex items-center justify-start gap-1.5">
                 @if ($canManage)
-                <button type="button" title="Ubah Username"
-                    hx-get="{{ route('users.users.edit', $user->id) }}"
-                    hx-target="#modal-container"
-                    hx-select="unset"
-                    hx-swap="innerHTML"
-                    class="size-8 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:bg-primary/5 hover:text-primary hover:border-primary/30 transition-colors cursor-pointer">
-                    <i data-lucide="square-pen" class="size-4 pointer-events-none"></i>
-                </button>
-                <button type="button" title="Ubah Hak Akses"
-                    hx-get="{{ route('users.users.edit-role', $user->id) }}"
-                    hx-target="#modal-container"
-                    hx-select="unset"
-                    hx-swap="innerHTML"
-                    class="size-8 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:bg-primary/5 hover:text-primary hover:border-primary/30 transition-colors cursor-pointer">
-                    <i data-lucide="shield-check" class="size-4 pointer-events-none"></i>
-                </button>
-                <button type="button" title="Reset Kata Sandi"
-                    hx-get="{{ route('users.users.edit-password', $user->id) }}"
-                    hx-target="#modal-container"
-                    hx-select="unset"
-                    hx-swap="innerHTML"
-                    class="size-8 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:bg-primary/5 hover:text-primary hover:border-primary/30 transition-colors cursor-pointer">
-                    <i data-lucide="key-round" class="size-4 pointer-events-none"></i>
-                </button>
-                @unless ($isSelf)
-                <button type="button" title="Cabut Akses Rapor"
-                    hx-get="{{ route('users.users.confirm-revoke', $user->id) }}"
-                    hx-target="#modal-container"
-                    hx-select="unset"
-                    hx-swap="innerHTML"
-                    class="size-8 inline-flex items-center justify-center rounded-lg border border-border bg-white text-secondary hover:bg-error/10 hover:text-error hover:border-error/30 transition-colors cursor-pointer">
-                    <i data-lucide="user-minus" class="size-4 pointer-events-none"></i>
-                </button>
-                @endunless
+                @include('pages.users.users.partials._action-menu', ['user' => $user, 'isSelf' => $isSelf, 'isBlocked' => $isBlocked])
                 @else
                 <span class="inline-flex items-center gap-1.5 text-xs text-secondary">
                     <i data-lucide="lock" class="size-3.5"></i> Hanya superadmin yang dapat mengelola akun ini

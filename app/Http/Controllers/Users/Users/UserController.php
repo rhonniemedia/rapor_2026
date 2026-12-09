@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Data;
 use App\Models\User;
 use App\Models\UserRole;
+use App\Services\Rapor\LoginThrottle;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -48,13 +49,16 @@ class UserController extends Controller
     {
         $filters = $this->filters($request->query());
 
+        $users = $this->paginate($filters);
+
         return view(self::VIEW . '.index', [
-            'users'         => $this->paginate($filters),
+            'users'         => $users,
             'search'        => $filters['search'],
             'filterRole'    => $filters['role'],
             'roleOptions'   => $this->roleOptions(),
             'isSuperadmin'  => $this->isSuperadmin($request),
             'currentUserId' => (string) $request->user()->getKey(),
+            'blockedUserIds' => $this->blockedUserIds($users),
         ] + $this->stats($this->appId()));
     }
 
@@ -231,6 +235,37 @@ class UserController extends Controller
     }
 
     // ========================================================================
+    // BUKA BLOKIR LOGIN (akun terkunci karena terlalu banyak percobaan gagal)
+    // ========================================================================
+
+    public function confirmUnblock(Request $request, User $user)
+    {
+        if ($denied = $this->denyIfNotManageable($request, $user)) {
+            return $denied;
+        }
+
+        $user->load('staff');
+        $isBlocked = app(LoginThrottle::class)->blockedUserIds([(string) $user->id]) !== [];
+
+        return view(self::VIEW . '.partials._modal-unblock', compact('user', 'isBlocked'));
+    }
+
+    public function unblock(Request $request, User $user)
+    {
+        if ($denied = $this->denyIfNotManageable($request, $user)) {
+            return $denied;
+        }
+
+        $active = app(LoginThrottle::class)->unblock((string) $user->id);
+
+        $message = $active > 0
+            ? "Blokir login untuk {$user->username} dibuka. Pengguna dapat masuk kembali."
+            : "Akun {$user->username} sedang tidak diblokir.";
+
+        return $this->tableResponse($request, $this->notify($message));
+    }
+
+    // ========================================================================
     // ROLE
     // ========================================================================
 
@@ -380,6 +415,16 @@ class UserController extends Controller
             ->all();
     }
 
+    /** ID pengguna di halaman ini yang sedang diblokir login (untuk tombol Buka Blokir). */
+    private function blockedUserIds(LengthAwarePaginator $list): array
+    {
+        // Menggunakan collect($list->items()) untuk menghindari error Intelephense 
+        // yang tidak mengenali method getCollection() pada LengthAwarePaginator.
+        return app(LoginThrottle::class)->blockedUserIds(
+            collect($list->items())->map(fn($u) => (string) $u->getKey())->all()
+        );
+    }
+
     /** Tabel + kartu statistik (out-of-band) dalam satu respons, memakai filter dari URL halaman. */
     private function tableResponse(Request $request, array $headers = [])
     {
@@ -398,6 +443,7 @@ class UserController extends Controller
             'listUrl'       => $list->url($list->currentPage()),
             'isSuperadmin'  => $this->isSuperadmin($request),
             'currentUserId' => (string) $request->user()->getKey(),
+            'blockedUserIds' => $this->blockedUserIds($list),
         ])->render()
             . view(self::VIEW . '.partials._stats-cards', $this->stats($this->appId()) + ['isOob' => true])->render();
 

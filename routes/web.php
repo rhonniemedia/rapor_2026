@@ -260,6 +260,9 @@ Route::middleware(['auth', AuthorizeAppAccess::class, ShareAcademicPeriod::class
 
                 Route::get('/{user}/revoke', 'confirmRevoke')->name('confirm-revoke');
                 Route::delete('/{user}/access', 'revokeAccess')->name('revoke-access');
+
+                Route::get('/{user}/unblock', 'confirmUnblock')->name('confirm-unblock');
+                Route::patch('/{user}/unblock', 'unblock')->name('unblock');
             });
         });
     });
