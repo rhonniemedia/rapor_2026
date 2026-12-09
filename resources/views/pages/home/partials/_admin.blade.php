@@ -166,7 +166,51 @@ $daysLeft = $setting ? (int) now()->startOfDay()->diffInDays($setting['date']->c
 {{-- Perlu perhatian, nilai terendah, aktivitas --}}
 <section class="grid grid-cols-1 gap-6 lg:grid-cols-3">
 
-    <div class="rounded-2xl border border-border bg-white p-5 md:p-6">
+    {{-- Perlu perhatian: daftar pemeriksaan selalu tampil, baris dibagi rata mengisi kartu --}}
+    @php
+    $names = fn ($list) => collect($list)->take(4)->pluck('name')->implode(', ') . (count($list) > 4 ? ', dan lainnya' : '');
+
+    $checks = [
+    [
+    'bad' => (bool) $issues['no_setting'],
+    'icon' => 'settings-2',
+    'ok' => 'Pengaturan rapor sudah dibuat',
+    'okNote' => 'Tanggal dan kepala sekolah sudah ditetapkan',
+    'title' => 'Pengaturan rapor belum dibuat',
+    'note' => 'Diperlukan untuk tanggal dan tanda tangan rapor.',
+    'url' => route('reports.settings.index'),
+    'cta' => 'Buat sekarang',
+    ],
+    [
+    'bad' => (bool) $issues['no_homeroom'],
+    'icon' => 'user-round',
+    'ok' => 'Semua rombel punya wali kelas',
+    'okNote' => 'Tidak ada rombel tanpa wali kelas',
+    'title' => count($issues['no_homeroom']) . ' rombel belum punya wali kelas',
+    'note' => $names($issues['no_homeroom']),
+    ],
+    [
+    'bad' => (bool) $issues['no_assignments'],
+    'icon' => 'book-open',
+    'ok' => 'Semua rombel punya penugasan mapel',
+    'okNote' => 'Setiap rombel sudah memiliki mapel',
+    'title' => count($issues['no_assignments']) . ' rombel belum punya penugasan mapel',
+    'note' => $names($issues['no_assignments']),
+    ],
+    [
+    'bad' => (bool) $issues['no_teacher'],
+    'icon' => 'user-round-check',
+    'ok' => 'Semua penugasan sudah ada gurunya',
+    'okNote' => 'Tidak ada mapel tanpa guru pengampu',
+    'title' => count($issues['no_teacher']) . ' penugasan belum ada gurunya',
+    'note' => collect($issues['no_teacher'])->take(3)->map(fn ($i) => $i['class'] . ': ' . $i['subject'])->implode('; ') . (count($issues['no_teacher']) > 3 ? '; dan ' . (count($issues['no_teacher']) - 3) . ' lainnya' : ''),
+    'url' => $issues['no_teacher'][0]['url'] ?? null,
+    'cta' => 'Tetapkan guru',
+    ],
+    ];
+    @endphp
+
+    <div class="flex flex-col rounded-2xl border border-border bg-white p-5 md:p-6">
         <div class="mb-4 flex items-center gap-3">
             <span class="flex size-11 shrink-0 items-center justify-center rounded-xl {{ $issueCount ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600' }}">
                 <i data-lucide="{{ $issueCount ? 'triangle-alert' : 'circle-check' }}" class="size-5"></i>
@@ -177,51 +221,29 @@ $daysLeft = $setting ? (int) now()->startOfDay()->diffInDays($setting['date']->c
             </div>
         </div>
 
-        <ul class="space-y-2.5 text-sm">
-            @if ($issues['no_setting'])
-            <li class="flex items-start gap-2.5 rounded-xl bg-amber-50 px-3 py-2.5 text-amber-900">
-                <i data-lucide="settings-2" class="mt-0.5 size-4 shrink-0 text-amber-600"></i>
-                <span>Pengaturan rapor semester ini belum dibuat.
-                    <a href="{{ route('reports.settings.index') }}" class="font-semibold underline underline-offset-2">Buat sekarang</a></span>
-            </li>
-            @endif
-
-            @if ($issues['no_homeroom'])
-            <li class="rounded-xl bg-slate-50 px-3 py-2.5">
-                <p class="font-semibold text-foreground">{{ count($issues['no_homeroom']) }} rombel belum punya wali kelas</p>
-                <p class="mt-0.5 text-xs text-secondary">{{ collect($issues['no_homeroom'])->take(4)->pluck('name')->implode(', ') }}{{ count($issues['no_homeroom']) > 4 ? ', dan lainnya' : '' }}</p>
-            </li>
-            @endif
-
-            @if ($issues['no_assignments'])
-            <li class="rounded-xl bg-slate-50 px-3 py-2.5">
-                <p class="font-semibold text-foreground">{{ count($issues['no_assignments']) }} rombel belum punya penugasan mapel</p>
-                <p class="mt-0.5 text-xs text-secondary">{{ collect($issues['no_assignments'])->take(4)->pluck('name')->implode(', ') }}{{ count($issues['no_assignments']) > 4 ? ', dan lainnya' : '' }}</p>
-            </li>
-            @endif
-
-            @if ($issues['no_teacher'])
-            <li class="rounded-xl bg-slate-50 px-3 py-2.5">
-                <p class="font-semibold text-foreground">{{ count($issues['no_teacher']) }} penugasan belum ada gurunya</p>
-                <ul class="mt-1 space-y-0.5 text-xs text-secondary">
-                    @foreach (array_slice($issues['no_teacher'], 0, 4) as $item)
-                    <li class="truncate"><a href="{{ $item['url'] }}" class="hover:text-primary">{{ $item['class'] }}: {{ $item['subject'] }}</a></li>
-                    @endforeach
-                    @if (count($issues['no_teacher']) > 4)
-                    <li>dan {{ count($issues['no_teacher']) - 4 }} lainnya</li>
+        <ul class="flex flex-1 flex-col gap-2.5">
+            @foreach ($checks as $c)
+            <li class="flex flex-1 items-center gap-3 rounded-xl px-3.5 py-3 {{ $c['bad'] ? 'bg-amber-50 ring-1 ring-amber-100' : 'bg-slate-50' }}">
+                <span class="flex size-9 shrink-0 items-center justify-center rounded-full {{ $c['bad'] ? 'bg-amber-100 text-amber-600' : 'bg-emerald-100 text-emerald-600' }}">
+                    <i data-lucide="{{ $c['bad'] ? $c['icon'] : 'check' }}" class="size-4"></i>
+                </span>
+                <div class="min-w-0 flex-1">
+                    <p class="text-sm font-semibold {{ $c['bad'] ? 'text-amber-900' : 'text-foreground' }}">{{ $c['bad'] ? $c['title'] : $c['ok'] }}</p>
+                    <p class="mt-0.5 text-xs leading-relaxed {{ $c['bad'] ? 'text-amber-800/80' : 'text-secondary' }}">{{ $c['bad'] ? $c['note'] : $c['okNote'] }}</p>
+                    @if ($c['bad'] && ! empty($c['url']))
+                    <a href="{{ $c['url'] }}" class="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-amber-900 underline underline-offset-2">
+                        {{ $c['cta'] }}<i data-lucide="arrow-right" class="size-3"></i>
+                    </a>
                     @endif
-                </ul>
+                </div>
             </li>
-            @endif
-
-            @if (! $issueCount)
-            <li class="py-6 text-center text-sm text-secondary">Tidak ada yang perlu ditindaklanjuti.</li>
-            @endif
+            @endforeach
         </ul>
     </div>
 
-    <div class="rounded-2xl border border-border bg-white p-5 md:p-6">
-        <div class="mb-4 flex items-center gap-3">
+    {{-- Nilai terendah --}}
+    <div class="flex flex-col rounded-2xl border border-border bg-white p-5 md:p-6">
+        <div class="mb-3 flex items-center gap-3">
             <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><i data-lucide="trending-down" class="size-5"></i></span>
             <div class="min-w-0">
                 <h2 class="text-base font-bold text-foreground">Nilai Terendah</h2>
@@ -229,27 +251,45 @@ $daysLeft = $setting ? (int) now()->startOfDay()->diffInDays($setting['date']->c
             </div>
         </div>
 
-        @forelse ($admin['lowest'] as $class)
-        <a href="{{ $class['urls']['nilai'] }}" class="block rounded-xl px-2 py-2.5 transition-colors hover:bg-muted/60">
-            <div class="mb-1.5 flex items-center justify-between gap-3">
-                <span class="truncate text-sm font-semibold text-foreground">{{ $class['name'] }}</span>
-                <span class="shrink-0 text-[11px] text-secondary">{{ $class['homeroom'] ?? 'tanpa wali kelas' }}</span>
-            </div>
-            @include('pages.home.partials._progress', [
-            'pct' => $class['metrics']['nilai']['pct'],
-            'filled' => $class['metrics']['nilai']['filled'],
-            'expected' => $class['metrics']['nilai']['expected'],
-            'label' => 'Nilai akhir ' . $class['name'],
-            'compact' => false,
-            ])
+        @if (count($admin['lowest']))
+        {{-- Baris dibagi rata mengisi tinggi kartu, sehingga tidak ada ruang kosong di bawah --}}
+        <div class="flex flex-1 flex-col divide-y divide-border/60">
+            @foreach ($admin['lowest'] as $i => $class)
+            <a href="{{ $class['urls']['nilai'] }}" class="group flex flex-1 items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-muted/60">
+                <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-secondary transition-colors group-hover:bg-white">{{ $i + 1 }}</span>
+                <div class="min-w-0 flex-1">
+                    <div class="mb-1.5 flex items-center justify-between gap-3">
+                        <span class="truncate text-sm font-semibold text-foreground">{{ $class['name'] }}</span>
+                        <span class="shrink-0 truncate text-[11px] text-secondary">{{ $class['homeroom'] ?? 'tanpa wali kelas' }}</span>
+                    </div>
+                    @include('pages.home.partials._progress', [
+                    'pct' => $class['metrics']['nilai']['pct'],
+                    'filled' => $class['metrics']['nilai']['filled'],
+                    'expected' => $class['metrics']['nilai']['expected'],
+                    'label' => 'Nilai akhir ' . $class['name'],
+                    'compact' => false,
+                    ])
+                </div>
+            </a>
+            @endforeach
+        </div>
+
+        <a href="{{ route('reports.results.index') }}" class="mt-3 inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-50 px-3 py-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-slate-100">
+            Lihat semua nilai
+            <i data-lucide="arrow-right" class="size-3.5"></i>
         </a>
-        @empty
-        <p class="py-8 text-center text-sm text-secondary">Belum ada data untuk dibandingkan.</p>
-        @endforelse
+        @else
+        <div class="flex flex-1 flex-col items-center justify-center py-8 text-center">
+            <span class="flex size-14 items-center justify-center rounded-full bg-slate-50"><i data-lucide="bar-chart-3" class="size-7 text-border"></i></span>
+            <p class="mt-3 text-sm font-semibold text-foreground">Belum ada data</p>
+            <p class="mt-1 max-w-[15rem] text-xs leading-relaxed text-secondary">Peringkat muncul setelah ada rombel dengan penugasan mapel.</p>
+        </div>
+        @endif
     </div>
 
-    <div class="rounded-2xl border border-border bg-white p-5 md:p-6">
-        <div class="mb-4 flex items-center gap-3">
+    {{-- Aktivitas terbaru --}}
+    <div class="flex flex-col rounded-2xl border border-border bg-white p-5 md:p-6">
+        <div class="mb-3 flex items-center gap-3">
             <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><i data-lucide="history" class="size-5"></i></span>
             <div class="min-w-0">
                 <h2 class="text-base font-bold text-foreground">Aktivitas Terbaru</h2>
@@ -257,17 +297,25 @@ $daysLeft = $setting ? (int) now()->startOfDay()->diffInDays($setting['date']->c
             </div>
         </div>
 
-        @forelse ($admin['activities'] as $item)
-        <div class="flex items-start gap-3 border-t border-border/60 py-2.5 first:border-t-0">
-            <span class="mt-1.5 size-1.5 shrink-0 rounded-full bg-emerald-400"></span>
-            <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-semibold text-foreground">{{ $item['student'] }}</p>
-                <p class="truncate text-xs text-secondary">{{ $item['subject'] }}, oleh {{ $item['by'] }}</p>
+        @if (count($admin['activities']))
+        <div class="flex flex-1 flex-col divide-y divide-border/60">
+            @foreach ($admin['activities'] as $item)
+            <div class="flex flex-1 items-center gap-3 py-2.5">
+                <span class="size-1.5 shrink-0 rounded-full bg-emerald-400"></span>
+                <div class="min-w-0 flex-1">
+                    <p class="truncate text-sm font-semibold text-foreground">{{ $item['student'] }}</p>
+                    <p class="truncate text-xs text-secondary">{{ $item['subject'] }}, oleh {{ $item['by'] }}</p>
+                </div>
+                <span class="shrink-0 text-[11px] text-secondary">{{ $item['at']?->locale('id')->diffForHumans(null, true, true) }}</span>
             </div>
-            <span class="shrink-0 text-[11px] text-secondary">{{ $item['at']?->locale('id')->diffForHumans(null, true, true) }}</span>
+            @endforeach
         </div>
-        @empty
-        <p class="py-8 text-center text-sm text-secondary">Belum ada nilai yang diisi.</p>
-        @endforelse
+        @else
+        <div class="flex flex-1 flex-col items-center justify-center py-8 text-center">
+            <span class="flex size-14 items-center justify-center rounded-full bg-slate-50"><i data-lucide="clipboard-pen" class="size-7 text-border"></i></span>
+            <p class="mt-3 text-sm font-semibold text-foreground">Belum ada aktivitas</p>
+            <p class="mt-1 max-w-[15rem] text-xs leading-relaxed text-secondary">Pengisian nilai akhir oleh guru akan tampil di sini.</p>
+        </div>
+        @endif
     </div>
 </section>
