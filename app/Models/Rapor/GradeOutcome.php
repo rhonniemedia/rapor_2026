@@ -73,6 +73,8 @@ class GradeOutcome extends Model
 
     /**
      * Mengambil grup (subject_id + grade_level) yang dipaginasi secara utuh (masing-masing memuat A, B, C, D).
+     *
+     * @param array{subject_id?: ?string, grade_level?: ?string} $filters
      */
     public static function paginateGroupedForTab(
         ?string $semesterId,
@@ -80,11 +82,14 @@ class GradeOutcome extends Model
         int $page,
         int $perPage,
         string $path,
-        array $appends = []
+        array $appends = [],
+        array $filters = []
     ): LengthAwarePaginator {
         $page = max(1, $page);
         $queryAppends = array_filter(array_merge($appends, [
-            'grade_search' => $search,
+            'grade_search'       => $search,
+            'filter_subject'     => $filters['subject_id'] ?? null,
+            'filter_grade_level' => $filters['grade_level'] ?? null,
         ]));
 
         if (blank($semesterId)) {
@@ -96,6 +101,14 @@ class GradeOutcome extends Model
 
         $baseQuery = static::query()
             ->where('rapor_score_achievement_templates.semester_id', $semesterId)
+            ->when(
+                filled($filters['subject_id'] ?? null),
+                fn(Builder $q) => $q->where('rapor_score_achievement_templates.subject_id', $filters['subject_id'])
+            )
+            ->when(
+                filled($filters['grade_level'] ?? null),
+                fn(Builder $q) => $q->where('rapor_score_achievement_templates.grade_level', $filters['grade_level'])
+            )
             ->search($search);
 
         // Ambil daftar pasangan unik (subject_id, grade_level)

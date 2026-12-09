@@ -28,6 +28,8 @@ class OutcomeController extends Controller
             'grade_search'           => $gradeFilters['search'],
             'cocurricular_search'    => $cocurricularFilters['search'],
             'extracurricular_search' => $extracurricularFilters['search'],
+            'filter_subject'         => $gradeFilters['subject'],
+            'filter_grade_level'     => $gradeFilters['grade_level'],
         ], fn($v) => $v !== null && $v !== '');
 
         return view(self::VIEW . '.index', [
@@ -37,7 +39,8 @@ class OutcomeController extends Controller
                 $gradeFilters['page'],
                 self::PER_PAGE,
                 route('academics.outcomes.index'),
-                $baseAppends
+                $baseAppends,
+                self::gradeQueryFilters($gradeFilters)
             ),
             'cocurricularOutcomes' => CocurricularOutcome::paginateGroupedForTab(
                 $semesterId,
@@ -58,6 +61,11 @@ class OutcomeController extends Controller
             'gradeSearch'           => $gradeFilters['search'],
             'cocurricularSearch'    => $cocurricularFilters['search'],
             'extracurricularSearch' => $extracurricularFilters['search'],
+            'gradeFilterSubject'    => $gradeFilters['subject'],
+            'gradeFilterLevel'      => $gradeFilters['grade_level'],
+            'gradeSubjectOptions'   => self::activeSubjectOptions($gradeFilters['subject'] ?: null),
+            'gradeLevelOptions'     => GradeOutcome::GRADE_LEVELS,
+            'gradeIsFiltered'       => self::gradeIsFiltered($gradeFilters),
         ]);
     }
 
@@ -185,10 +193,31 @@ class OutcomeController extends Controller
 
     public static function gradeFilters(array $query): array
     {
+        $gradeLevel = trim((string) ($query['filter_grade_level'] ?? ''));
+        $validLevels = array_column(GradeOutcome::GRADE_LEVELS, 'value');
+
         return [
-            'search' => trim((string) ($query['grade_search'] ?? '')),
-            'page'   => max(1, (int) ($query['grade_page'] ?? 1)),
+            'search'      => trim((string) ($query['grade_search'] ?? '')),
+            'page'        => max(1, (int) ($query['grade_page'] ?? 1)),
+            'subject'     => trim((string) ($query['filter_subject'] ?? '')),
+            // Hanya terima tingkat yang valid; nilai lain diabaikan.
+            'grade_level' => in_array($gradeLevel, $validLevels, true) ? $gradeLevel : '',
         ];
+    }
+
+    private static function gradeQueryFilters(array $filters): array
+    {
+        return [
+            'subject_id'  => $filters['subject'],
+            'grade_level' => $filters['grade_level'],
+        ];
+    }
+
+    private static function gradeIsFiltered(array $filters): bool
+    {
+        return $filters['search'] !== ''
+            || $filters['subject'] !== ''
+            || $filters['grade_level'] !== '';
     }
 
     private static function activeSubjectOptions(?string $includeSubjectId = null): array
@@ -214,7 +243,11 @@ class OutcomeController extends Controller
         $extraAppends = array_filter([
             'cocurricular_search'    => trim((string) ($query['cocurricular_search'] ?? '')),
             'extracurricular_search' => trim((string) ($query['extracurricular_search'] ?? '')),
+            'filter_subject'         => $filters['subject'],
+            'filter_grade_level'     => $filters['grade_level'],
         ]);
+
+        $queryFilters = self::gradeQueryFilters($filters);
 
         $list = GradeOutcome::paginateGroupedForTab(
             $semesterId,
@@ -222,7 +255,8 @@ class OutcomeController extends Controller
             $filters['page'],
             self::PER_PAGE,
             route('academics.outcomes.index'),
-            $extraAppends
+            $extraAppends,
+            $queryFilters
         );
 
         if ($list->isEmpty() && $list->currentPage() > 1) {
@@ -232,14 +266,16 @@ class OutcomeController extends Controller
                 $list->lastPage(),
                 self::PER_PAGE,
                 route('academics.outcomes.index'),
-                $extraAppends
+                $extraAppends,
+                $queryFilters
             );
         }
 
         return response()
             ->view(self::VIEW . '.grades._table', [
-                'gradeOutcomes' => $list,
-                'listUrl'       => $list->url($list->currentPage()),
+                'gradeOutcomes'   => $list,
+                'gradeIsFiltered' => self::gradeIsFiltered($filters),
+                'listUrl'         => $list->url($list->currentPage()),
             ])
             ->withHeaders($headers);
     }

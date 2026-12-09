@@ -20,7 +20,7 @@ $cards = [
 'queryVar' => 'gradeQuery',
 'initial' => $gradeSearch ?? '',
 'target' => '#grade-outcomes-container',
-'include' => '[name=cocurricular_search], [name=extracurricular_search]',
+'include' => '#grade-filter-form, [name=cocurricular_search], [name=extracurricular_search]',
 ],
 'cocurricular' => [
 'title' => 'Daftar Capaian Kokurikuler',
@@ -30,7 +30,7 @@ $cards = [
 'queryVar' => 'cocurricularQuery',
 'initial' => $cocurricularSearch ?? '',
 'target' => '#cocurricular-outcomes-container',
-'include' => '[name=grade_search], [name=extracurricular_search]',
+'include' => '#grade-filter-form, [name=grade_search], [name=extracurricular_search]',
 ],
 'extracurricular' => [
 'title' => 'Daftar Capaian Ekstrakurikuler',
@@ -40,7 +40,7 @@ $cards = [
 'queryVar' => 'extracurricularQuery',
 'initial' => $extracurricularSearch ?? '',
 'target' => '#extracurricular-outcomes-container',
-'include' => '[name=grade_search], [name=cocurricular_search]',
+'include' => '#grade-filter-form, [name=grade_search], [name=cocurricular_search]',
 ],
 ];
 @endphp
@@ -54,10 +54,18 @@ $cards = [
             history.replaceState(null, '', location.pathname + location.search + '#' + tab);
             this.$nextTick(() => { if (typeof lucide !== 'undefined') lucide.createIcons(); });
         },
+        gradeFilterModalOpen: false,
+        isGradeFilterActive: {{ (!empty($gradeFilterSubject) || !empty($gradeFilterLevel)) ? 'true' : 'false' }},
+        checkGradeFilterStatus() {
+            const subject = document.querySelector('[name=filter_subject]')?.value || '';
+            const level = document.querySelector('[name=filter_grade_level]')?.value || '';
+            this.isGradeFilterActive = (subject !== '' || level !== '');
+        },
         closeOpenActionMenus() {
             window.dispatchEvent(new CustomEvent('close-action-menus'));
         }
     }"
+    @htmx:after-request.document="checkGradeFilterStatus()"
     @htmx:before-swap.document="closeOpenActionMenus()">
 
     {{-- 1. PAGE HEADER --}}
@@ -168,6 +176,21 @@ $cards = [
                             <i data-lucide="x" class="size-3"></i>
                         </button>
                     </div>
+
+                    @if ($key === 'grade')
+                    <button
+                        type="button"
+                        @click="gradeFilterModalOpen = true"
+                        title="Filter capaian nilai"
+                        aria-label="Filter capaian nilai"
+                        class="relative flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-white hover:bg-muted/60 hover:border-primary/40 transition-colors cursor-pointer focus:outline-none">
+                        <i data-lucide="filter" class="size-4 text-secondary"></i>
+                        <span x-show="isGradeFilterActive" x-cloak class="absolute -top-1 -right-1 flex h-3 w-3">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-3 w-3 bg-primary border-2 border-white"></span>
+                        </span>
+                    </button>
+                    @endif
                 </div>
             </div>
 
@@ -181,6 +204,13 @@ $cards = [
         </div>
     </div>
     @endforeach
+
+    @include('pages.academics.outcomes.grades._filter-modal', [
+        'filterSubject'     => $gradeFilterSubject ?? '',
+        'filterGradeLevel'  => $gradeFilterLevel ?? '',
+        'subjectOptions'    => $gradeSubjectOptions ?? [],
+        'gradeLevelOptions' => $gradeLevelOptions ?? [],
+    ])
 
 </div>
 @endsection

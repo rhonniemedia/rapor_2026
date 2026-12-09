@@ -1,4 +1,8 @@
 @php
+$emptyMessage = ($gradeIsFiltered ?? false)
+? 'Tidak ada template capaian nilai yang cocok dengan pencarian atau filter.'
+: 'Belum ada template capaian nilai.';
+
 $predicateBadges = [
 'A' => 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300',
 'B' => 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100 hover:border-blue-300',
@@ -180,7 +184,7 @@ $predicateTitles = [
                 <td colspan="4" class="px-4 py-16 text-center text-secondary">
                     <div class="flex flex-col items-center gap-3">
                         <i data-lucide="inbox" class="size-10 text-border"></i>
-                        <p class="font-medium text-sm">Belum ada template capaian nilai.</p>
+                        <p class="font-medium text-sm">{{ $emptyMessage }}</p>
                     </div>
                 </td>
             </tr>
@@ -272,7 +276,7 @@ $predicateTitles = [
         <div class="px-4 py-16 text-center text-secondary">
             <div class="flex flex-col items-center gap-3">
                 <i data-lucide="inbox" class="size-10 text-border"></i>
-                <p class="font-medium text-sm">Belum ada template capaian nilai.</p>
+                <p class="font-medium text-sm">{{ $emptyMessage }}</p>
             </div>
         </div>
         @endforelse
