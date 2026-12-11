@@ -143,6 +143,7 @@ $lowScoreLimit = 75;
                             PESERTA DIDIK
                         </th>
                         <th rowspan="2" class="border-b border-r border-border px-2 py-2.5 w-9 text-center font-semibold">JK</th>
+                        <th rowspan="2" class="border-b border-r border-border px-2 py-2.5 w-10 text-center font-semibold" title="Agama">AGM</th>
                         <th colspan="{{ count($subjects) }}" class="border-b border-r border-border px-2 py-2 text-center font-semibold tracking-wide bg-slate-100">
                             MATA PELAJARAN
                         </th>
@@ -191,6 +192,17 @@ $lowScoreLimit = 75;
                             <span class="inline-flex items-center justify-center size-5 rounded text-[10px] font-semibold {{ $row['jenis_kelamin'] === 'L' ? 'bg-sky-50 text-sky-700' : 'bg-pink-50 text-pink-700' }}">
                                 {{ $row['jenis_kelamin'] }}
                             </span>
+                        </td>
+
+                        <td class="border-b border-r border-border/70 px-2 py-2">
+                            @php $agama = $row['agama'] ?? null; @endphp
+                            @if (filled($agama))
+                            <span class="inline-flex items-center justify-center min-w-5 h-5 px-1 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 cursor-help" title="{{ $agama }}">
+                                {{ L::religionInitial($agama) }}
+                            </span>
+                            @else
+                            <span class="text-secondary/60">-</span>
+                            @endif
                         </td>
 
                         @foreach ($subjects as $s)
@@ -243,12 +255,13 @@ $lowScoreLimit = 75;
 
         {{-- Keterangan & Legenda Kode Mapel --}}
         <div class="mt-4 rounded-xl border border-border/80 bg-slate-50/60 p-4 text-xs text-secondary space-y-3">
-            @if ($full)
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 pb-3 border-b border-border/60">
                 <span class="font-semibold text-foreground inline-flex items-center gap-1.5">
                     <i data-lucide="info" class="size-3.5 text-primary"></i>
                     Keterangan Kolom:
                 </span>
+                <span><strong class="text-emerald-700">AGM</strong> = Agama (I = Islam, KR = Kristen, KT = Katolik, H = Hindu, B = Buddha, KH = Konghucu)</span>
+                @if ($full)
                 <span><strong class="text-foreground">KK</strong> = Kokurikuler</span>
                 <span><strong class="text-foreground">JML</strong> = Jumlah Nilai</span>
                 <span><strong class="text-foreground">RATA</strong> = Rata-rata Nilai</span>
@@ -256,8 +269,8 @@ $lowScoreLimit = 75;
                 <span><strong class="text-amber-700">S</strong> = Sakit</span>
                 <span><strong class="text-blue-700">I</strong> = Izin</span>
                 <span><strong class="text-rose-700">A</strong> = Tanpa Keterangan</span>
+                @endif
             </div>
-            @endif
 
             <div>
                 <p class="font-semibold text-foreground mb-2">Daftar Kode Mata Pelajaran:</p>
