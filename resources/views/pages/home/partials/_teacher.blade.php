@@ -6,17 +6,17 @@ $totalPct = $totalExpected > 0 ? ($totalFilled >= $totalExpected ? 100 : (int) f
 $assignmentCount = collect($teacher)->sum(fn($c) => count($c['assignments']));
 @endphp
 
-<section class="space-y-6">
+<section class="space-y-4 md:space-y-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex items-center gap-3">
-            <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><i data-lucide="book-open" class="size-5"></i></span>
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><i data-lucide="book-open" class="size-5"></i></span>
             <div class="min-w-0">
-                <h2 class="text-lg font-bold text-foreground">Kelas yang Saya Ampu</h2>
+                <h2 class="text-base font-bold text-foreground sm:text-lg">Kelas yang Saya Ampu</h2>
                 <p class="mt-0.5 text-xs text-secondary">{{ $assignmentCount }} penugasan di {{ count($teacher) }} kelas</p>
             </div>
         </div>
 
-        <div class="w-full rounded-2xl border border-border bg-white px-4 py-3 sm:w-80">
+        <div class="w-full rounded-2xl border border-border bg-white px-4 py-3 shadow-2xs sm:w-80">
             <p class="mb-1.5 text-xs font-semibold text-secondary">Keseluruhan nilai akhir saya</p>
             @include('pages.home.partials._progress', [
             'pct' => $totalPct,
@@ -28,11 +28,11 @@ $assignmentCount = collect($teacher)->sum(fn($c) => count($c['assignments']));
         </div>
     </div>
 
-    <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+    <div class="grid grid-cols-1 gap-4 md:gap-6 xl:grid-cols-2">
         @foreach ($teacher as $class)
         @php $nilai = $class['metrics']['nilai']; @endphp
-        <article class="rounded-2xl border border-border bg-white">
-            <header class="flex items-center justify-between gap-3 border-b border-border p-5">
+        <article class="rounded-2xl border border-border bg-white shadow-2xs">
+            <header class="flex items-center justify-between gap-3 border-b border-border p-4 sm:p-5">
                 <div class="min-w-0">
                     <h3 class="truncate text-base font-bold text-foreground">Kelas {{ $class['name'] }}</h3>
                     <p class="mt-0.5 text-xs text-secondary">{{ $class['students'] }} peserta didik</p>
@@ -43,7 +43,7 @@ $assignmentCount = collect($teacher)->sum(fn($c) => count($c['assignments']));
                 </span>
             </header>
 
-            <div class="p-3">
+            <div class="p-1.5 sm:p-3">
                 @foreach ($class['assignments'] as $a)
                 <a href="{{ $a['url'] }}" class="block rounded-xl px-3 py-3 transition-colors hover:bg-muted/60">
                     <div class="mb-1.5 flex items-center justify-between gap-3">

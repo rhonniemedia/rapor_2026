@@ -99,11 +99,11 @@ $menus[$k]['active'] = request()->routeIs(...$m['match']);
 $menus = array_values(array_filter($menus, fn ($m) => ! empty($m['items'])));
 @endphp
 <aside
-    class="fixed inset-y-0 left-0 z-50 flex h-screen w-[280px] shrink-0 flex-col overflow-hidden border-r border-border bg-stone-50 transition-transform duration-300 ease-in-out"
+    class="fixed inset-y-0 left-0 z-50 flex h-dvh w-[85vw] max-w-[280px] shrink-0 sm:w-[280px] flex-col overflow-hidden border-r border-border bg-stone-50 transition-transform duration-300 ease-in-out"
     :class="sidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0 lg:shadow-none'">
 
     {{-- Logo --}}
-    <div class="flex h-[90px] shrink-0 items-center justify-between gap-3 border-b border-border px-5">
+    <div class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border px-4 sm:h-[90px] sm:px-5">
         <div class="flex items-center gap-3">
             <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-red-500 to-purple-700 shadow-sm">
                 <i data-lucide="book-open-check" class="size-5 text-white"></i>
@@ -114,13 +114,13 @@ $menus = array_values(array_filter($menus, fn ($m) => ! empty($m['items'])));
             </div>
         </div>
         <button @click="sidebarOpen = false"
-            class="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white p-[10px] ring-1 ring-border transition-all duration-300 hover:ring-primary lg:hidden">
-            <i data-lucide="x" class="size-6 text-secondary"></i>
+            class="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white ring-1 ring-border transition-all duration-300 hover:ring-primary sm:size-11 lg:hidden">
+            <i data-lucide="x" class="size-5 text-secondary"></i>
         </button>
     </div>
 
     {{-- Navigasi --}}
-    <nav class="flex flex-1 flex-col overflow-y-auto px-5 pb-28 pt-2 scrollbar-hide">
+    <nav class="flex flex-1 flex-col overflow-y-auto px-4 pb-28 pt-2 sm:px-5 scrollbar-hide">
         @foreach ($menus as $menu)
         <div x-data="{ open: {{ ($menu['open'] ?? false) || $menu['active'] ? 'true' : 'false' }} }" class="flex flex-col py-3 {{ $loop->first ? '' : 'border-t border-border/80' }}">
             <button @click="open = !open" type="button" class="group/head flex w-full cursor-pointer items-center gap-3 py-1 text-left focus:outline-none">
@@ -132,7 +132,7 @@ $menus = array_values(array_filter($menus, fn ($m) => ! empty($m['items'])));
                 <div class="flex flex-col pt-2">
                     @foreach ($menu['items'] as $item)
                     @php $on = request()->routeIs($item['match']); @endphp
-                    <a href="{{ $item['href'] }}" class="group flex cursor-pointer items-center gap-3 py-2 pl-8">
+                    <a href="{{ $item['href'] }}" class="group flex cursor-pointer items-center gap-3 py-2.5 pl-8 lg:py-2">
                         <i data-lucide="{{ $item['icon'] }}" class="size-[18px] shrink-0 transition-colors duration-300 {{ $on ? 'text-primary' : 'text-secondary/70 group-hover:text-foreground' }}"></i>
                         <span class="flex-1 truncate text-sm transition-colors duration-300 {{ $on ? 'font-semibold text-primary' : 'font-medium text-secondary group-hover:text-foreground' }}">{{ $item['label'] }}</span>
                     </a>
@@ -144,7 +144,7 @@ $menus = array_values(array_filter($menus, fn ($m) => ! empty($m['items'])));
     </nav>
 
     {{-- Profil (sama seperti aslinya, hanya ikon logout diganti) --}}
-    <div class="absolute inset-x-0 bottom-0 border-t border-border bg-white p-4">
+    <div class="absolute inset-x-0 bottom-0 border-t border-border bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:pt-4 sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
                 <p class="truncate text-sm font-semibold text-foreground" title="{{ $displayName }}">{{ $displayName }}</p>

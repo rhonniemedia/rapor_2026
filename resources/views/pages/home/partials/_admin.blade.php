@@ -25,16 +25,16 @@ $daysLeft = $setting ? (int) now()->startOfDay()->diffInDays($setting['date']->c
 @endphp
 
 {{-- Kartu ringkasan --}}
-<section class="grid grid-cols-2 gap-4 md:gap-5 lg:grid-cols-4">
+<section class="grid grid-cols-2 gap-3 sm:gap-4 md:gap-5 lg:grid-cols-4">
     @foreach ($statCards as [$sTitle, $sValue, $sCaption, $sIcon, $sTone, $sUrl])
     <a href="{{ $sUrl }}"
-        class="group flex flex-col gap-5 rounded-2xl border border-border bg-white p-5 transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl hover:shadow-primary/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-        <span class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br {{ $sTone }} text-white shadow-lg transition-transform duration-300 group-hover:scale-105">
-            <i data-lucide="{{ $sIcon }}" class="size-6"></i>
+        class="group flex flex-col gap-4 rounded-2xl border border-border bg-white p-4 shadow-2xs transition-all sm:gap-5 sm:p-5 duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl hover:shadow-primary/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+        <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br sm:size-12 sm:rounded-2xl {{ $sTone }} text-white shadow-lg transition-transform duration-300 group-hover:scale-105">
+            <i data-lucide="{{ $sIcon }}" class="size-5 sm:size-6"></i>
         </span>
         <div>
-            <p class="text-3xl font-extrabold leading-none tracking-tight tabular-nums text-foreground md:text-[34px]">{{ number_format($sValue, 0, ',', '.') }}</p>
-            <p class="mt-2.5 text-sm font-semibold text-foreground">{{ $sTitle }}</p>
+            <p class="text-2xl font-extrabold leading-none tracking-tight tabular-nums text-foreground sm:text-3xl md:text-[34px]">{{ number_format($sValue, 0, ',', '.') }}</p>
+            <p class="mt-2 text-sm font-semibold text-foreground sm:mt-2.5">{{ $sTitle }}</p>
             <p class="mt-0.5 text-xs text-secondary">{{ $sCaption }}</p>
         </div>
     </a>
@@ -42,12 +42,12 @@ $daysLeft = $setting ? (int) now()->startOfDay()->diffInDays($setting['date']->c
 </section>
 
 {{-- Donat + progres per jenis penilaian --}}
-<section class="grid grid-cols-1 gap-6 xl:grid-cols-3">
-    <div class="rounded-2xl border border-border bg-white p-5 md:p-6">
+<section class="grid grid-cols-1 gap-4 md:gap-6 xl:grid-cols-3">
+    <div class="rounded-2xl border border-border bg-white p-4 shadow-2xs sm:p-5 md:p-6">
         <div class="mb-5 flex items-center gap-3">
-            <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><i data-lucide="pie-chart" class="size-5"></i></span>
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><i data-lucide="pie-chart" class="size-5"></i></span>
             <div class="min-w-0">
-                <h2 class="text-base font-bold text-foreground">Kelengkapan Nilai Akhir</h2>
+                <h2 class="text-base font-bold text-foreground sm:text-lg">Kelengkapan Nilai Akhir</h2>
                 <p class="mt-0.5 text-xs text-secondary">Seluruh rombel, semua mapel penugasan</p>
             </div>
         </div>
@@ -64,12 +64,12 @@ $daysLeft = $setting ? (int) now()->startOfDay()->diffInDays($setting['date']->c
         @endif
     </div>
 
-    <div class="flex flex-col gap-6 xl:col-span-2">
-        <div class="rounded-2xl border border-border bg-white p-5 md:p-6">
+    <div class="flex flex-col gap-4 md:gap-6 xl:col-span-2">
+        <div class="rounded-2xl border border-border bg-white p-4 shadow-2xs sm:p-5 md:p-6">
             <div class="mb-5 flex items-center gap-3">
-                <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><i data-lucide="chart-no-axes-column" class="size-5"></i></span>
+                <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><i data-lucide="chart-no-axes-column" class="size-5"></i></span>
                 <div class="min-w-0">
-                    <h2 class="text-base font-bold text-foreground">Progres per Jenis Penilaian</h2>
+                    <h2 class="text-base font-bold text-foreground sm:text-lg">Progres per Jenis Penilaian</h2>
                     <p class="mt-0.5 text-xs text-secondary">Gabungan seluruh rombel pada semester ini</p>
                 </div>
             </div>
@@ -94,8 +94,8 @@ $daysLeft = $setting ? (int) now()->startOfDay()->diffInDays($setting['date']->c
 
         {{-- Pengaturan rapor --}}
         @if ($setting)
-        <div class="flex items-center gap-4 rounded-2xl border border-border bg-white p-5">
-            <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><i data-lucide="calendar-clock" class="size-5"></i></span>
+        <div class="flex items-center gap-3 rounded-2xl border border-border bg-white p-4 shadow-2xs sm:gap-4 sm:p-5">
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><i data-lucide="calendar-clock" class="size-5"></i></span>
             <div class="min-w-0 flex-1">
                 <p class="text-sm font-bold text-foreground">Tanggal rapor {{ $setting['date']->locale('id')->translatedFormat('d F Y') }}</p>
                 <p class="mt-0.5 truncate text-xs text-secondary">Kepala sekolah: {{ $setting['headmaster'] ?? 'belum ditetapkan' }}</p>
@@ -110,23 +110,23 @@ $daysLeft = $setting ? (int) now()->startOfDay()->diffInDays($setting['date']->c
 </section>
 
 {{-- Progres per rombel --}}
-<section class="rounded-2xl border border-border bg-white">
-    <div class="flex items-center gap-3 p-5 pb-4 md:p-6 md:pb-4">
-        <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><i data-lucide="table-properties" class="size-5"></i></span>
+<section class="rounded-2xl border border-border bg-white shadow-2xs">
+    <div class="flex items-center gap-3 p-4 pb-3 sm:p-5 sm:pb-4 md:p-6 md:pb-4">
+        <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><i data-lucide="table-properties" class="size-5"></i></span>
         <div class="min-w-0">
-            <h2 class="text-base font-bold text-foreground">Progres per Rombel</h2>
+            <h2 class="text-base font-bold text-foreground sm:text-lg">Progres per Rombel</h2>
             <p class="mt-0.5 text-xs text-secondary">Klik angka untuk membuka halaman pengisiannya</p>
         </div>
     </div>
 
     @if (empty($admin['classes']))
-    <p class="px-6 pb-10 pt-4 text-center text-sm text-secondary">Belum ada rombel pada semester ini.</p>
+    <p class="px-4 pb-8 pt-4 text-center sm:px-6 text-sm text-secondary">Belum ada rombel pada semester ini.</p>
     @else
     <div class="max-h-[34rem] overflow-auto border-t border-border">
         <table class="w-full min-w-[860px] border-separate border-spacing-0 text-sm">
             <thead class="sticky top-0 z-10 bg-slate-50 text-xs text-secondary">
                 <tr>
-                    <th class="border-b border-border px-5 py-3 text-left font-semibold">Rombel</th>
+                    <th class="sticky left-0 z-20 min-w-[10rem] border-b border-border bg-slate-50 px-4 py-3 text-left font-semibold sm:px-5 md:px-6">Rombel</th>
                     @foreach ($metricMeta as [$mTitle, $mIcon])
                     <th class="w-36 border-b border-border px-3 py-3 text-left font-semibold">{{ $mTitle }}</th>
                     @endforeach
@@ -135,7 +135,7 @@ $daysLeft = $setting ? (int) now()->startOfDay()->diffInDays($setting['date']->c
             <tbody>
                 @foreach ($admin['classes'] as $class)
                 <tr class="transition-colors hover:bg-muted/40">
-                    <td class="border-b border-border/60 px-5 py-3">
+                    <td class="sticky left-0 z-[1] min-w-[10rem] border-b border-border/60 bg-white px-4 py-3 sm:px-5 md:px-6">
                         <a href="{{ $class['urls']['leger'] }}" class="font-semibold text-foreground hover:text-primary">{{ $class['name'] }}</a>
                         <p class="mt-0.5 truncate text-xs text-secondary">
                             {{ $class['students'] }} siswa, {{ $class['homeroom'] ?? 'wali kelas belum ditentukan' }}
@@ -164,7 +164,7 @@ $daysLeft = $setting ? (int) now()->startOfDay()->diffInDays($setting['date']->c
 </section>
 
 {{-- Perlu perhatian, nilai terendah, aktivitas --}}
-<section class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+<section class="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-3">
 
     {{-- Perlu perhatian: daftar pemeriksaan selalu tampil, baris dibagi rata mengisi kartu --}}
     @php
@@ -210,13 +210,13 @@ $daysLeft = $setting ? (int) now()->startOfDay()->diffInDays($setting['date']->c
     ];
     @endphp
 
-    <div class="flex flex-col rounded-2xl border border-border bg-white p-5 md:p-6">
+    <div class="flex flex-col rounded-2xl border border-border bg-white p-4 shadow-2xs sm:p-5 md:p-6">
         <div class="mb-4 flex items-center gap-3">
-            <span class="flex size-11 shrink-0 items-center justify-center rounded-xl {{ $issueCount ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600' }}">
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl {{ $issueCount ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600' }}">
                 <i data-lucide="{{ $issueCount ? 'triangle-alert' : 'circle-check' }}" class="size-5"></i>
             </span>
             <div class="min-w-0">
-                <h2 class="text-base font-bold text-foreground">Perlu Perhatian</h2>
+                <h2 class="text-base font-bold text-foreground sm:text-lg">Perlu Perhatian</h2>
                 <p class="mt-0.5 text-xs text-secondary">{{ $issueCount ? $issueCount . ' hal perlu ditindaklanjuti' : 'Semua data dasar sudah lengkap' }}</p>
             </div>
         </div>
@@ -242,11 +242,11 @@ $daysLeft = $setting ? (int) now()->startOfDay()->diffInDays($setting['date']->c
     </div>
 
     {{-- Nilai terendah --}}
-    <div class="flex flex-col rounded-2xl border border-border bg-white p-5 md:p-6">
+    <div class="flex flex-col rounded-2xl border border-border bg-white p-4 shadow-2xs sm:p-5 md:p-6">
         <div class="mb-3 flex items-center gap-3">
-            <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><i data-lucide="trending-down" class="size-5"></i></span>
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><i data-lucide="trending-down" class="size-5"></i></span>
             <div class="min-w-0">
-                <h2 class="text-base font-bold text-foreground">Nilai Terendah</h2>
+                <h2 class="text-base font-bold text-foreground sm:text-lg">Nilai Terendah</h2>
                 <p class="mt-0.5 text-xs text-secondary">Lima rombel dengan nilai akhir paling sedikit terisi</p>
             </div>
         </div>
@@ -288,11 +288,11 @@ $daysLeft = $setting ? (int) now()->startOfDay()->diffInDays($setting['date']->c
     </div>
 
     {{-- Aktivitas terbaru --}}
-    <div class="flex flex-col rounded-2xl border border-border bg-white p-5 md:p-6">
+    <div class="flex flex-col rounded-2xl border border-border bg-white p-4 shadow-2xs sm:p-5 md:p-6">
         <div class="mb-3 flex items-center gap-3">
-            <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><i data-lucide="history" class="size-5"></i></span>
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><i data-lucide="history" class="size-5"></i></span>
             <div class="min-w-0">
-                <h2 class="text-base font-bold text-foreground">Aktivitas Terbaru</h2>
+                <h2 class="text-base font-bold text-foreground sm:text-lg">Aktivitas Terbaru</h2>
                 <p class="mt-0.5 text-xs text-secondary">Pengisian nilai akhir terakhir</p>
             </div>
         </div>

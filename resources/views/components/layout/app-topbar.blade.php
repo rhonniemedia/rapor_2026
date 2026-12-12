@@ -6,13 +6,20 @@ $authInitials = collect(preg_split('/\s+/', trim($authStaff?->name ?? $authUser?
 ->filter()->take(2)
 ->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
 $authPhoto = $authStaff?->photo ? asset('storage/' . $authStaff->photo) : null;
+// Label semester ringkas untuk mobile, contoh: "2026/2027:01" (01 = Ganjil, 02 = Genap). Bila polanya tidak dikenali, pakai label aslinya.
+$periodLabel = $currentAcademicPeriod?->label;
+$periodShort = $periodLabel;
+if ($periodLabel && preg_match('/\d{4}\/\d{4}/', $periodLabel, $yearMatch)) {
+$semesterCode = stripos($periodLabel, 'ganjil') !== false ? '01' : (stripos($periodLabel, 'genap') !== false ? '02' : null);
+$periodShort = $semesterCode ? $yearMatch[0] . ':' . $semesterCode : $periodLabel;
+}
 $authRoleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => 'Guru'][$raporRole ?? ''] ?? '-';
 @endphp
-<header class="sticky top-0 z-30 flex h-[90px] shrink-0 items-center justify-between gap-4 border-b border-border bg-white px-5 lg:px-8">
+<header class="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-white px-4 sm:h-[90px] sm:gap-4 sm:px-6 md:px-8">
 
     <div class="flex min-w-0 items-center gap-3">
         <button @click="sidebarOpen = true"
-            class="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl ring-1 ring-border transition-all hover:ring-primary lg:hidden">
+            class="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl ring-1 ring-border transition-all hover:ring-primary sm:size-11 lg:hidden">
             <i data-lucide="menu" class="size-5 text-secondary"></i>
         </button>
         <div class="min-w-0">
@@ -23,14 +30,15 @@ $authRoleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => '
         </div>
     </div>
 
-    <div class="flex items-center gap-3">
+    <div class="flex shrink-0 items-center gap-2 sm:gap-3">
 
         {{-- Semester being viewed (a per-session preference; the active semester of the master data is not changed) --}}
         <div class="relative" x-data="{ open: false }" @click.outside="open = false">
             <button type="button" @click="open = !open" aria-label="Pilih semester"
-                class="flex cursor-pointer items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold ring-1 ring-border transition-all hover:ring-primary">
+                class="flex h-10 cursor-pointer items-center gap-2 rounded-xl px-3 text-xs font-semibold ring-1 sm:h-auto sm:px-4 sm:py-3 sm:text-sm ring-border transition-all hover:ring-primary">
                 <i data-lucide="calendar-days" class="size-4 text-secondary"></i>
-                <span>{{ $currentAcademicPeriod?->label ?? 'Belum ada semester' }}</span>
+                <span class="whitespace-nowrap sm:hidden">{{ $periodShort ?? 'Belum ada semester' }}</span>
+                <span class="hidden whitespace-nowrap sm:inline">{{ $periodLabel ?? 'Belum ada semester' }}</span>
                 @if ($isAcademicPeriodOverridden ?? false)
                 <span class="size-2 rounded-full bg-warning" title="Sedang melihat semester lain dari semester aktif"></span>
                 @endif
@@ -38,7 +46,7 @@ $authRoleLabel = ['superadmin' => 'Super Admin', 'admin' => 'Admin', 'user' => '
             </button>
 
             <div x-show="open" x-cloak x-transition
-                class="absolute right-0 mt-2 w-72 rounded-2xl border border-border bg-white p-2 shadow-xl">
+                class="absolute right-0 mt-2 max-h-[70vh] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-border bg-white p-2 shadow-xl">
                 @if ($isAcademicPeriodOverridden ?? false)
                 <div class="mb-2 rounded-xl bg-warning-light px-3 py-2 text-xs text-warning-dark">
                     Anda sedang melihat semester lain, bukan semester aktif.
