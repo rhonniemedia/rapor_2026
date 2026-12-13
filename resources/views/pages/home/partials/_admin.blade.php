@@ -1,4 +1,4 @@
-{{-- Dashboard admin / superadmin. Data: $admin (lihat DashboardService::admin). --}}
+{{-- Dashboard admin / superadmin. Data: $admin (lihat DashboardService). --}}
 @php
 $overall = $admin['overall'];
 $stats = $admin['stats'];
@@ -115,14 +115,100 @@ $daysLeft = $setting ? (int) now()->startOfDay()->diffInDays($setting['date']->c
         <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><i data-lucide="table-properties" class="size-5"></i></span>
         <div class="min-w-0">
             <h2 class="text-base font-bold text-foreground sm:text-lg">Progres per Rombel</h2>
-            <p class="mt-0.5 text-xs text-secondary">Klik angka untuk membuka halaman pengisiannya</p>
+            <p class="mt-0.5 text-xs text-secondary">Ketuk untuk membuka halaman pengisiannya</p>
         </div>
     </div>
 
     @if (empty($admin['classes']))
     <p class="px-4 pb-8 pt-4 text-center sm:px-6 text-sm text-secondary">Belum ada rombel pada semester ini.</p>
     @else
-    <div class="max-h-[34rem] overflow-auto border-t border-border">
+    @php
+    // Warna progres berdasarkan persentase (kelas ditulis utuh agar terdeteksi Tailwind)
+    $tone = fn ($pct) => $pct >= 80
+    ? ['bar' => 'bg-emerald-500', 'text' => 'text-emerald-700', 'chip' => 'bg-emerald-50 text-emerald-700 ring-emerald-600/20']
+    : ($pct >= 50
+    ? ['bar' => 'bg-amber-500', 'text' => 'text-amber-700', 'chip' => 'bg-amber-50 text-amber-700 ring-amber-600/20']
+    : ['bar' => 'bg-rose-500', 'text' => 'text-rose-700', 'chip' => 'bg-rose-50 text-rose-700 ring-rose-600/20']);
+    @endphp
+
+    {{-- Mobile: kartu ringkas per rombel, ketuk untuk membuka rincian --}}
+    <div class="max-h-[40rem] space-y-2.5 overflow-y-auto border-t border-border bg-slate-50/60 p-3 sm:p-4 md:hidden">
+        @foreach ($admin['classes'] as $class)
+        @php
+        $avg = (int) round(collect($class['metrics'])->avg('pct') ?? 0);
+        $avgTone = $tone($avg);
+        $low = collect($class['metrics'])->filter(fn ($m) => $m['pct'] < 50)->count();
+            @endphp
+            <details class="group overflow-hidden rounded-xl border border-border bg-white shadow-2xs open:shadow-md">
+                <summary class="flex cursor-pointer list-none items-center gap-3 p-3.5 active:bg-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="truncate text-[15px] font-bold text-foreground">{{ $class['name'] }}</h3>
+                            <span class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ring-1 ring-inset {{ $avgTone['chip'] }}">{{ $avg }}%</span>
+                        </div>
+                        <p class="mt-0.5 truncate text-xs text-secondary">
+                            {{ $class['students'] }} siswa
+                            @if ($low > 0)
+                            <span class="text-rose-600">&middot; {{ $low }} perlu perhatian</span>
+                            @endif
+                        </p>
+                        {{-- Indikator 5 penilaian: satu segmen per jenis, urutan sama dengan rincian --}}
+                        <div class="mt-2.5 flex gap-1" aria-hidden="true">
+                            @foreach (array_keys($metricMeta) as $key)
+                            @php $mt = $tone($class['metrics'][$key]['pct']); @endphp
+                            <span class="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                                <span class="block h-full rounded-full {{ $mt['bar'] }}" style="width: {{ min(100, max(0, $class['metrics'][$key]['pct'])) }}%"></span>
+                            </span>
+                            @endforeach
+                        </div>
+                    </div>
+                    <i data-lucide="chevron-down" class="size-5 shrink-0 text-secondary transition-transform duration-200 group-open:rotate-180"></i>
+                </summary>
+
+                <div class="border-t border-border/60">
+                    <p class="flex items-center gap-1.5 px-3.5 pt-3 text-xs text-secondary">
+                        <i data-lucide="user-round" class="size-3.5 shrink-0"></i>
+                        <span class="truncate">{{ $class['homeroom'] ?? 'Wali kelas belum ditentukan' }}</span>
+                    </p>
+
+                    <ul class="mt-1 divide-y divide-border/60">
+                        @foreach ($metricMeta as $key => [$mTitle, $mIcon])
+                        @php $m = $class['metrics'][$key]; $t = $tone($m['pct']); @endphp
+                        <li>
+                            <a href="{{ $class['urls'][$key] }}"
+                                class="flex items-center gap-3 px-3.5 py-3 active:bg-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                                aria-label="{{ $mTitle }}: {{ $m['filled'] }} dari {{ $m['expected'] }}, {{ $m['pct'] }} persen">
+                                <i data-lucide="{{ $mIcon }}" class="size-4 shrink-0 text-secondary"></i>
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-baseline justify-between gap-2">
+                                        <span class="truncate text-[13px] font-medium text-foreground">{{ $mTitle }}</span>
+                                        <span class="shrink-0 text-xs tabular-nums text-secondary">
+                                            {{ $m['filled'] }}/{{ $m['expected'] }}
+                                            <b class="ml-1 font-bold {{ $t['text'] }}">{{ $m['pct'] }}%</b>
+                                        </span>
+                                    </div>
+                                    <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                                        <div class="h-full rounded-full {{ $t['bar'] }}" style="width: {{ min(100, max(0, $m['pct'])) }}%"></div>
+                                    </div>
+                                </div>
+                                <i data-lucide="chevron-right" class="size-4 shrink-0 text-secondary/50"></i>
+                            </a>
+                        </li>
+                        @endforeach
+                    </ul>
+
+                    <a href="{{ $class['urls']['leger'] }}"
+                        class="flex items-center justify-center gap-2 border-t border-border/60 bg-slate-50 px-3.5 py-3 text-[13px] font-semibold text-primary active:bg-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                        <i data-lucide="table-2" class="size-4"></i>
+                        Buka leger {{ $class['name'] }}
+                    </a>
+                </div>
+            </details>
+            @endforeach
+    </div>
+
+    {{-- Tablet/desktop: tabel --}}
+    <div class="hidden max-h-[34rem] overflow-auto border-t border-border md:block">
         <table class="w-full min-w-[860px] border-separate border-spacing-0 text-sm">
             <thead class="sticky top-0 z-10 bg-slate-50 text-xs text-secondary">
                 <tr>
