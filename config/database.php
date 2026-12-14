@@ -21,6 +21,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Legacy Rapor Encryption Key
+    |--------------------------------------------------------------------------
+    |
+    | Kunci enkripsi dari aplikasi e-Rapor lama untuk mendekripsi kolom
+    | sensitif selama proses migrasi data berlangsung.
+    |
+    */
+
+    'rapor_legacy_app_key' => env('RAPOR_LEGACY_APP_KEY'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Database Connections
     |--------------------------------------------------------------------------
     |
@@ -55,6 +67,26 @@ return [
             'unix_socket' => env('DB_SOCKET', ''),
             'charset' => env('DB_CHARSET', 'utf8mb4'),
             'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+            'options' => extension_loaded('pdo_mysql') ? array_filter([
+                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+            ]) : [],
+        ],
+
+        'mysql_rapor' => [
+            'driver' => 'mysql',
+            'url' => env('RAPOR_DB_URL'),
+            'host' => env('RAPOR_DB_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('RAPOR_DB_PORT', env('DB_PORT', '3306')),
+            'database' => env('RAPOR_DB_DATABASE', 'rapor'),
+            'username' => env('RAPOR_DB_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('RAPOR_DB_PASSWORD', env('DB_PASSWORD', '')),
+            'unix_socket' => env('RAPOR_DB_SOCKET', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
