@@ -12,16 +12,18 @@ use Illuminate\Support\Str;
 class MigrateRaporDataCommand extends Command
 {
     protected $signature = 'rapor:migrate-to-myapps 
-                            {--step=all : Langkah spesifik (lookup, master, template, transaction, all)}
+                            {--step=all : Langkah spesifik (lookup, master, curriculum, template, transaction, all)}
                             {--dry-run : Simulasi migrasi tanpa menyimpan perubahan}';
 
-    protected $description = 'Migrasi data rapor dari database rapor lama ke skema my-apps secara idempoten';
+    protected $description = 'Migrasi lengkap & idempoten data rapor dari database rapor lama ke skema my-apps';
 
     protected $src;
     protected $dst;
     protected ?Encrypter $legacyEncrypter = null;
     protected array $memoryMap = [];
     protected array $unmatchedLogs = [];
+
+    private const NULL_CONCENTRATION_KEY = '00000000-0000-0000-0000-000000000000';
 
     public function handle(): int
     {
@@ -44,7 +46,7 @@ class MigrateRaporDataCommand extends Command
             }
 
             if (in_array($step, ['all', 'lookup'])) {
-                $this->info('--- Tahap 1: Lookup Data Basic (Semester, Staf, Siswa, Rombel) ---');
+                $this->info('--- Tahap 1: Lookup Data Basic (Semester, Jurusan, Staf, Siswa, Rombel) ---');
                 $this->mapBasicEntities();
             }
 
@@ -53,13 +55,18 @@ class MigrateRaporDataCommand extends Command
                 $this->migrateMasters();
             }
 
+            if (in_array($step, ['all', 'curriculum'])) {
+                $this->info('--- Tahap 3: Migrasi Struktur Kurikulum & Mapel per Semester/Rombel ---');
+                $this->migrateCurriculumStructures();
+            }
+
             if (in_array($step, ['all', 'template'])) {
-                $this->info('--- Tahap 3: Migrasi Pengaturan & Template Capaian ---');
+                $this->info('--- Tahap 4: Migrasi Pengaturan & Template Capaian ---');
                 $this->migrateSettingsAndTemplates();
             }
 
             if (in_array($step, ['all', 'transaction'])) {
-                $this->info('--- Tahap 4: Migrasi Transaksi Nilai, Kehadiran, Catatan & Ekskul ---');
+                $this->info('--- Tahap 5: Migrasi Transaksi Nilai, Kehadiran, Catatan & Ekskul ---');
                 $this->migrateTransactions();
             }
 
@@ -67,7 +74,7 @@ class MigrateRaporDataCommand extends Command
                 $this->dst->rollBack();
                 $this->warn('Dry-run selesai. Database di-rollback.');
             } else {
-                $this->info('Migrasi selesai sepenuhnya!');
+                $this->info('Migrasi ulang selesai sepenuhnya!');
             }
 
             $this->flushUnmatchedLogs();
@@ -82,9 +89,6 @@ class MigrateRaporDataCommand extends Command
         }
     }
 
-    /**
-     * Inisialisasi Encrypter dengan RAPOR_LEGACY_APP_KEY untuk mendekripsi data dari DB rapor lama
-     */
     protected function initLegacyEncrypter(): void
     {
         $rawKey = config('database.rapor_legacy_app_key');
@@ -100,9 +104,6 @@ class MigrateRaporDataCommand extends Command
         $this->legacyEncrypter = new Encrypter($rawKey, config('app.cipher', 'AES-256-CBC'));
     }
 
-    /**
-     * Dekripsi nilai string terenkripsi dari database rapor lama
-     */
     protected function decryptLegacy(?string $encryptedValue): ?string
     {
         if (empty($encryptedValue)) {
@@ -120,9 +121,6 @@ class MigrateRaporDataCommand extends Command
         }
     }
 
-    /**
-     * Muat seluruh isi rapor_migration_maps ke memori agar lookup O(1)
-     */
     protected function loadExistingMaps(): void
     {
         $rows = $this->dst->table('rapor_migration_maps')->get();
@@ -132,17 +130,13 @@ class MigrateRaporDataCommand extends Command
         $this->line('Cache peta dimuat: ' . $rows->count() . ' entri.');
     }
 
-    /**
-     * Helper inti: Ambil new_id dari cache/DB, atau jalankan resolver jika belum ada.
-     * Catatan: old_id harus selalu UUID 36 karakter; konteks tambahan disimpan di $tableName (maks 100 char).
-     */
     protected function resolveMap(string $tableName, ?string $oldId, ?callable $resolver = null, ?string $note = null): ?string
     {
         if (empty($oldId)) {
             return null;
         }
 
-        if (isset($this->memoryMap[$tableName][$oldId])) {
+        if (array_key_exists($oldId, $this->memoryMap[$tableName] ?? [])) {
             return $this->memoryMap[$tableName][$oldId];
         }
 
@@ -200,7 +194,17 @@ class MigrateRaporDataCommand extends Command
             }, "{$sem->ta_nama} - {$sem->sem_nama}");
         }
 
-        // 2. Guru / Staf (rapor.users -> my-apps.staff_data & my-apps.users)
+        // 2. Jurusan / Konsentrasi Keahlian (rapor.jurusans -> my-apps.core_concentrations)
+        foreach ($this->src->table('jurusans')->get() as $jurusan) {
+            $this->resolveMap('core_concentrations', $jurusan->id, function () use ($jurusan) {
+                return $this->dst->table('core_concentrations')
+                    ->where('code', trim($jurusan->kode))
+                    ->orWhere('alias', trim($jurusan->alias))
+                    ->value('id');
+            }, "{$jurusan->nama} ({$jurusan->kode})");
+        }
+
+        // 3. Guru / Staf
         $this->src->table('users')->orderBy('id')->chunk(200, function ($users) {
             foreach ($users as $user) {
                 $staffId = $this->resolveMap('staff_data', $user->id, function () use ($user) {
@@ -231,7 +235,7 @@ class MigrateRaporDataCommand extends Command
             }
         });
 
-        // 3. Siswa (rapor.pelajars -> my-apps.acd_students)
+        // 4. Siswa
         $this->src->table('pelajars')->orderBy('id')->chunk(500, function ($students) {
             foreach ($students as $student) {
                 $this->resolveMap('acd_students', $student->id, function () use ($student) {
@@ -260,7 +264,7 @@ class MigrateRaporDataCommand extends Command
             }
         });
 
-        // 4. Rombel (table_name = "acd_class_groups:{old_tas_id}", old_id = "{old_rombel_id}")
+        // 5. Rombel per Semester
         $rombels = $this->src->table('rombels')->get();
         $tasList = $this->src->table('tahun_ajaran_semesters')->get()->groupBy('tahun_ajaran_id');
 
@@ -326,7 +330,7 @@ class MigrateRaporDataCommand extends Command
                 }, $row->nama);
             }
 
-            // 3. Mata Pelajaran (dekripsi agama_terkait memakai RAPOR_LEGACY_APP_KEY)
+            // 3. Mata Pelajaran
             foreach ($this->src->table('mata_pelajarans')->get() as $row) {
                 $this->resolveMap('rapor_subjects', $row->id, function () use ($row) {
                     $existing = $this->dst->table('rapor_subjects')->where('code', $row->kode)->first();
@@ -352,7 +356,7 @@ class MigrateRaporDataCommand extends Command
                 }, $row->nama);
             }
 
-            // 4. Guru Agama (dekripsi dengan key lama, enkripsi ulang dengan APP_KEY my-apps)
+            // 4. Guru Agama
             $religionTeachers = $this->src->table('users')->where('is_guru_agama', 1)->get();
             foreach ($religionTeachers as $rt) {
                 $staffId = $this->resolveMap('staff_data', $rt->id);
@@ -372,7 +376,7 @@ class MigrateRaporDataCommand extends Command
                 );
             }
 
-            // 5. Pengajar Rombel (table_name = "rapor_teaching_assignments:{old_tas_id}", old_id = "{rp_id}")
+            // 5. Pengajar Rombel
             $tasByYear = $this->src->table('tahun_ajaran_semesters')->get()->groupBy('tahun_ajaran_id');
             $pengajars = $this->src->table('rombel_pengajars as rp')
                 ->join('rombels as r', 'rp.rombel_id', '=', 'r.id')
@@ -448,7 +452,197 @@ class MigrateRaporDataCommand extends Command
     }
 
     /**
-     * TAHAP 3: Pengaturan & Template Deskripsi Capaian
+     * TAHAP 3: Migrasi Struktur Kurikulum (AcademicYearCurriculum, ClassGroupCurriculum, CurriculumSubject, ClassGroupSubject)
+     */
+    protected function migrateCurriculumStructures(): void
+    {
+        $this->dst->transaction(function () {
+            $tasByYear = $this->src->table('tahun_ajaran_semesters')->get()->groupBy('tahun_ajaran_id');
+
+            // 1. tahun_ajaran_kurikulums -> rapor_academic_year_curricula
+            foreach ($this->src->table('tahun_ajaran_kurikulums')->get() as $tak) {
+                $newCurrId = $this->resolveMap('rapor_curricula', $tak->kurikulum_id);
+                $newAyId = $this->resolveMap('core_academic_years', $tak->tahun_ajaran_id);
+                if (!$newCurrId || !$newAyId) continue;
+
+                $this->resolveMap('rapor_academic_year_curricula', $tak->id, function () use ($newCurrId, $newAyId, $tak) {
+                    $existing = $this->dst->table('rapor_academic_year_curricula')
+                        ->where('academic_year_id', $newAyId)
+                        ->where('curriculum_id', $newCurrId)
+                        ->first();
+                    if ($existing) return $existing->id;
+
+                    $uuid = (string) Str::uuid();
+                    $this->dst->table('rapor_academic_year_curricula')->insert([
+                        'id' => $uuid,
+                        'curriculum_id' => $newCurrId,
+                        'academic_year_id' => $newAyId,
+                        'status' => $tak->status === 'aktif' ? 'active' : 'inactive',
+                        'created_at' => $tak->created_at,
+                        'updated_at' => $tak->updated_at,
+                    ]);
+                    return $uuid;
+                });
+            }
+
+            // 2. rombels.tahun_ajaran_kurikulum_id -> rapor_class_group_curricula
+            foreach ($this->src->table('rombels')->whereNotNull('tahun_ajaran_kurikulum_id')->get() as $rombel) {
+                $newAycId = $this->resolveMap('rapor_academic_year_curricula', $rombel->tahun_ajaran_kurikulum_id);
+                if (!$newAycId) continue;
+
+                foreach ($tasByYear->get($rombel->tahun_ajaran_id, collect()) as $tas) {
+                    $newCgId = $this->resolveMap("acd_class_groups:{$tas->id}", $rombel->id);
+                    if (!$newCgId) continue;
+
+                    $this->dst->table('rapor_class_group_curricula')->updateOrInsert(
+                        ['class_group_id' => $newCgId],
+                        [
+                            'id' => (string) Str::uuid(),
+                            'academic_year_curriculum_id' => $newAycId,
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]
+                    );
+                }
+            }
+
+            // 3. Kumpulkan metadata mapel per kurikulum & jurusan
+            // Mapel jurusan di rapor lama (jurusan_mata_pelajarans)
+            $jurusanMapels = $this->src->table('jurusan_mata_pelajarans')->get();
+            $jurusanByCurrAndSub = [];
+            foreach ($jurusanMapels as $jm) {
+                if (!$jm->kurikulum_id) continue;
+                $jurusanByCurrAndSub[$jm->kurikulum_id][$jm->mata_pelajaran_id][] = $jm;
+            }
+
+            // Semua semester aktif/terpetakan di my-apps per kurikulum (via tahun_ajaran_kurikulums)
+            $semestersByOldCurr = [];
+            foreach ($this->src->table('tahun_ajaran_kurikulums')->get() as $tak) {
+                foreach ($tasByYear->get($tak->tahun_ajaran_id, collect()) as $tas) {
+                    $newSemId = $this->resolveMap('core_semesters', $tas->id);
+                    if ($newSemId) {
+                        $semestersByOldCurr[$tak->kurikulum_id][$newSemId] = $newSemId;
+                    }
+                }
+            }
+
+            // Metadata kelompok & urutan dari kurikulum_mata_pelajarans
+            $kmpRows = $this->src->table('kurikulum_mata_pelajarans')->get();
+            $kmpMeta = []; // [kurikulum_id][mata_pelajaran_id] => ['kelompok_id', 'urutan']
+
+            foreach ($kmpRows as $kmp) {
+                $kmpMeta[$kmp->kurikulum_id][$kmp->mata_pelajaran_id] = [
+                    'kelompok_id' => $kmp->kelompok_id,
+                    'urutan' => $kmp->urutan,
+                ];
+
+                $newCurrId = $this->resolveMap('rapor_curricula', $kmp->kurikulum_id);
+                $newSubId = $this->resolveMap('rapor_subjects', $kmp->mata_pelajaran_id);
+                $newGroupId = $this->resolveMap('rapor_subject_groups', $kmp->kelompok_id);
+                if (!$newCurrId || !$newSubId) continue;
+
+                $targetSemesters = $semestersByOldCurr[$kmp->kurikulum_id] ?? [];
+                $specificJurusanList = $jurusanByCurrAndSub[$kmp->kurikulum_id][$kmp->mata_pelajaran_id] ?? [];
+
+                foreach ($targetSemesters as $newSemId) {
+                    if (empty($specificJurusanList)) {
+                        // Mapel umum (berlaku untuk semua konsentrasi keahlian)
+                        $this->dst->table('rapor_curriculum_subjects')->updateOrInsert(
+                            [
+                                'semester_id' => $newSemId,
+                                'curriculum_id' => $newCurrId,
+                                'subject_id' => $newSubId,
+                                'grade_level' => $kmp->tingkat,
+                                'concentration_key' => self::NULL_CONCENTRATION_KEY,
+                            ],
+                            [
+                                'id' => (string) Str::uuid(),
+                                'subject_group_id' => $newGroupId,
+                                'concentration_id' => null,
+                                'type' => 'required',
+                                'sort_order' => $kmp->urutan,
+                                'created_at' => $kmp->created_at,
+                                'updated_at' => $kmp->updated_at,
+                            ]
+                        );
+                    } else {
+                        // Mapel spesifik konsentrasi keahlian
+                        foreach ($specificJurusanList as $jm) {
+                            $newConcId = $this->resolveMap('core_concentrations', $jm->jurusan_id);
+                            if (!$newConcId) continue;
+
+                            $this->dst->table('rapor_curriculum_subjects')->updateOrInsert(
+                                [
+                                    'semester_id' => $newSemId,
+                                    'curriculum_id' => $newCurrId,
+                                    'subject_id' => $newSubId,
+                                    'grade_level' => $kmp->tingkat,
+                                    'concentration_key' => $newConcId,
+                                ],
+                                [
+                                    'id' => (string) Str::uuid(),
+                                    'subject_group_id' => $newGroupId,
+                                    'concentration_id' => $newConcId,
+                                    'type' => $jm->status === 'pilihan' ? 'elective' : 'required',
+                                    'sort_order' => $kmp->urutan,
+                                    'created_at' => $jm->created_at ?? $kmp->created_at,
+                                    'updated_at' => $jm->updated_at ?? $kmp->updated_at,
+                                ]
+                            );
+                        }
+                    }
+                }
+            }
+
+            // 4. Sinkronkan mapel per rombel -> rapor_class_group_subjects (berdasarkan rombel_pengajars)
+            $takToCurr = $this->src->table('tahun_ajaran_kurikulums')->pluck('kurikulum_id', 'id');
+            $jmStatusMap = [];
+            foreach ($jurusanMapels as $jm) {
+                if ($jm->kurikulum_id) {
+                    $jmStatusMap[$jm->kurikulum_id][$jm->jurusan_id][$jm->mata_pelajaran_id] = $jm->status;
+                }
+            }
+
+            $pengajars = $this->src->table('rombel_pengajars as rp')
+                ->join('rombels as r', 'rp.rombel_id', '=', 'r.id')
+                ->select('rp.*', 'r.tahun_ajaran_id', 'r.jurusan_id', 'r.tahun_ajaran_kurikulum_id')
+                ->get();
+
+            foreach ($pengajars as $rp) {
+                $newSubId = $this->resolveMap('rapor_subjects', $rp->mata_pelajaran_id);
+                if (!$newSubId) continue;
+
+                $oldCurrId = $takToCurr[$rp->tahun_ajaran_kurikulum_id] ?? null;
+                $meta = $oldCurrId ? ($kmpMeta[$oldCurrId][$rp->mata_pelajaran_id] ?? null) : null;
+                $newGroupId = $meta ? $this->resolveMap('rapor_subject_groups', $meta['kelompok_id']) : null;
+                $sortOrder = $meta['urutan'] ?? null;
+                $rawStatus = $oldCurrId ? ($jmStatusMap[$oldCurrId][$rp->jurusan_id][$rp->mata_pelajaran_id] ?? 'wajib') : 'wajib';
+
+                foreach ($tasByYear->get($rp->tahun_ajaran_id, collect()) as $tas) {
+                    $newCgId = $this->resolveMap("acd_class_groups:{$tas->id}", $rp->rombel_id);
+                    if (!$newCgId) continue;
+
+                    $this->dst->table('rapor_class_group_subjects')->updateOrInsert(
+                        [
+                            'class_group_id' => $newCgId,
+                            'subject_id' => $newSubId,
+                        ],
+                        [
+                            'id' => (string) Str::uuid(),
+                            'subject_group_id' => $newGroupId,
+                            'sort_order' => $sortOrder,
+                            'type' => $rawStatus === 'pilihan' ? 'elective' : 'required',
+                            'created_at' => $rp->created_at,
+                            'updated_at' => $rp->updated_at,
+                        ]
+                    );
+                }
+            }
+        });
+    }
+
+    /**
+     * TAHAP 4: Pengaturan & Template Deskripsi Capaian
      */
     protected function migrateSettingsAndTemplates(): void
     {
@@ -551,11 +745,11 @@ class MigrateRaporDataCommand extends Command
     }
 
     /**
-     * TAHAP 4: Migrasi Data Transaksi (Nilai, Absensi, Catatan Wali Kelas, Kokurikuler, Ekskul Siswa)
+     * TAHAP 5: Migrasi Data Transaksi (Nilai, Absensi, Catatan Wali Kelas, Kokurikuler, Ekskul Siswa)
      */
     protected function migrateTransactions(): void
     {
-        // 1. Nilai Rapor (nilais -> rapor_scores)
+        // 1. Nilai Rapor
         $this->src->table('nilais')
             ->whereNull('deleted_at')
             ->orderBy('id')
@@ -593,7 +787,7 @@ class MigrateRaporDataCommand extends Command
                 });
             });
 
-        // 2. Kehadiran (kehadirans -> rapor_attendances)
+        // 2. Kehadiran
         $this->src->table('kehadirans')->orderBy('id')->chunkById(500, function ($rows) {
             $this->dst->transaction(function () use ($rows) {
                 foreach ($rows as $row) {
@@ -616,7 +810,7 @@ class MigrateRaporDataCommand extends Command
             });
         });
 
-        // 3. Catatan Wali Kelas (catatan_wali_kelas -> rapor_homeroom_notes)
+        // 3. Catatan Wali Kelas
         $this->src->table('catatan_wali_kelas')->orderBy('id')->chunkById(500, function ($rows) {
             $this->dst->transaction(function () use ($rows) {
                 foreach ($rows as $row) {
@@ -642,7 +836,7 @@ class MigrateRaporDataCommand extends Command
             });
         });
 
-        // 4. Kokurikuler (kokurikulers -> rapor_cocurriculars)
+        // 4. Kokurikuler
         $this->src->table('kokurikulers')->orderBy('id')->chunkById(500, function ($rows) {
             $this->dst->transaction(function () use ($rows) {
                 foreach ($rows as $row) {
@@ -669,7 +863,7 @@ class MigrateRaporDataCommand extends Command
             });
         });
 
-        // 5. Anggota & Nilai Ekstrakurikuler (ekskul_pelajars -> rapor_extracurricular_members)
+        // 5. Anggota & Nilai Ekstrakurikuler
         $this->src->table('ekskul_pelajars')->orderBy('id')->chunkById(500, function ($rows) {
             $this->dst->transaction(function () use ($rows) {
                 foreach ($rows as $row) {
@@ -700,9 +894,6 @@ class MigrateRaporDataCommand extends Command
         });
     }
 
-    /**
-     * Cari class_group_id siswa pada semester tertentu di my-apps
-     */
     protected function findStudentClassGroup(?string $studentId, ?string $semesterId): ?string
     {
         if (!$studentId || !$semesterId) return null;
@@ -724,7 +915,7 @@ class MigrateRaporDataCommand extends Command
     protected function flushUnmatchedLogs(): void
     {
         if (empty($this->unmatchedLogs)) {
-            $this->info('Semua referensi master cocok 100% tanpa data tertinggal.');
+            $this->info('Semua referensi cocok 100% tanpa data tertinggal.');
             return;
         }
 
